@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show ImageFilter, clampDouble;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -88,8 +88,8 @@ class _HomePageState extends State<HomePage> {
 
   void _tabChanged() {
     // A tab comes in with its title showing.
-    _barAway.remove(_tab.value);
-    _hidden.value = (_hiddenByTab[_tab.value] ?? 0, false);
+    _barShiftByTab.remove(_tab.value);
+    _hidden.value = (_hiddenByTab[_tab.value] ?? 0, 0);
     setState(() {
       // The actual state lives in [_tab].
     });
@@ -98,12 +98,12 @@ class _HomePageState extends State<HomePage> {
   /// How far each tab's content is scrolled on under the title.
   final _hiddenByTab = <_HomePageTab, double>{};
 
-  /// The tabs whose title has slid away, the content being scrolled on.
-  final _barAway = <_HomePageTab>{};
+  /// How far each tab's title has moved up out of view.
+  final _barShiftByTab = <_HomePageTab, double>{};
 
-  /// For the current tab, [_hiddenByTab] and whether it's in [_barAway]:
+  /// For the current tab, [_hiddenByTab] and [_barShiftByTab]:
   /// what the title follows.
-  final _hidden = ValueNotifier<(double, bool)>((0, false));
+  final _hidden = ValueNotifier<(double, double)>((0, 0));
 
   bool _handleScroll(_HomePageTab tab, ScrollMetrics metrics) {
     if (metrics.axis != Axis.vertical) return false;
@@ -112,14 +112,17 @@ class _HomePageState extends State<HomePage> {
       ? metrics.extentAfter : metrics.extentBefore;
     final delta = hidden - (_hiddenByTab[tab] ?? hidden);
     _hiddenByTab[tab] = hidden;
-    // Reading on (down) sends the title away, for the whole screen;
-    // any move back up brings it back.
-    if (hidden <= _HomeTitleBar.keepDistance || delta < -1) {
-      _barAway.remove(tab);
-    } else if (delta > 1) {
-      _barAway.add(tab);
-    }
-    if (tab == _tab.value) _hidden.value = (hidden, _barAway.contains(tab));
+    // The title moves with the content, at the same speed:
+    // up and out of view as one reads on down,
+    // and back in on any scroll up, as far as one scrolls.
+    // It never leaves more than the content has moved,
+    // so at the top of the list it's all there.
+    final barHeight = MediaQuery.paddingOf(context).top
+      + _HomeTitleBar.height;
+    final shift = clampDouble((_barShiftByTab[tab] ?? 0) + delta,
+      0, math.min(barHeight, math.max(0, hidden)));
+    _barShiftByTab[tab] = shift;
+    if (tab == _tab.value) _hidden.value = (hidden, shift);
     return false;
   }
 
@@ -206,11 +209,11 @@ class _HomePageState extends State<HomePage> {
 }
 
 /// The home page's title: a large Kloki title
-/// that slides away while the content is scrolled on down,
-/// coming back on any scroll up, for a full-screen view.
+/// that moves out of view with the content as it's scrolled on down,
+/// and back in on any scroll up, for a full-screen view.
 ///
 /// It keeps its full height for the layout,
-/// so the content doesn't move as it slides;
+/// so the content doesn't move as it does;
 /// the content shows behind it.
 class _HomeTitleBar extends StatelessWidget implements PreferredSizeWidget {
   const _HomeTitleBar({
@@ -223,27 +226,27 @@ class _HomeTitleBar extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget>? actions;
 
   /// How far the content is scrolled on under the title,
-  /// and whether the title has slid away;
+  /// and how far the title has moved up out of view;
   /// or null to keep the title on a plain bar.
-  final ValueListenable<(double, bool)>? hidden;
+  final ValueListenable<(double, double)>? hidden;
 
-  static const _height = 76.0;
+  static const _toolbarHeight = 76.0;
 
-  /// How far the content scrolls before the title may slide away.
-  static const keepDistance = _height;
+  /// The bar's height, below the status bar.
+  static const height = _toolbarHeight + 4;
 
   @override
-  Size get preferredSize => const Size.fromHeight(_height + 4);
+  Size get preferredSize => const Size.fromHeight(height);
 
   @override
   Widget build(BuildContext context) {
     final hidden = this.hidden;
-    if (hidden == null) return _build(context, frosted: false, away: false);
+    if (hidden == null) return _build(context, frosted: false, shift: 0);
     return ValueListenableBuilder(
       valueListenable: hidden,
       builder: (context, value, _) {
-        final (extent, away) = value;
-        return _build(context, frosted: extent > 0, away: away);
+        final (extent, shift) = value;
+        return _build(context, frosted: extent > 0, shift: shift);
       });
   }
 
@@ -257,12 +260,12 @@ class _HomeTitleBar extends StatelessWidget implements PreferredSizeWidget {
           child: const SizedBox.expand())));
   }
 
-  Widget _build(BuildContext context, {required bool frosted, required bool away}) {
+  Widget _build(BuildContext context, {required bool frosted, required double shift}) {
     final designVariables = DesignVariables.of(context);
     final appBar = ZulipAppBar(
       titleSpacing: 20,
       centerTitle: false,
-      toolbarHeight: _height,
+      toolbarHeight: _toolbarHeight,
       backgroundColor: hidden != null ? Colors.transparent : null,
       // With no bar color to go by, say which status-bar icons suit the page.
       systemOverlayStyle: Theme.of(context).brightness == Brightness.light
@@ -293,11 +296,7 @@ class _HomeTitleBar extends StatelessWidget implements PreferredSizeWidget {
       if (frosted)
         SizedBox(height: topPadding, width: double.infinity,
           child: _frost(designVariables)),
-      AnimatedSlide(
-        offset: away ? const Offset(0, -1) : Offset.zero,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        child: appBar),
+      Transform.translate(offset: Offset(0, -shift), child: appBar),
     ]);
   }
 }
