@@ -84,7 +84,11 @@ restart it with `npx expo start --clear` before debugging the code.
   then long-polls and feeds each event to `store.handleEvent`.
   A lost queue or an unexpected error replaces the whole store.
   Nothing else may change a store: all server data arrives as the snapshot or an event.
-  New kinds of data (users, channels, messages…) become stores owned by `PerAccountStore`.
+  Each kind of data is a substore owned by `PerAccountStore`
+  (`users`, `recentDms`, `messages`), built from the snapshot and fed from `handleEvent`.
+- **Message lists**: a screen opens a `MessageListView` for its narrow
+  (`useMessageListView`) and the store hands it every message event.
+  Sent messages wait in the account's `Outbox`, which outlives its stores.
 - **Routes**: an account's screens live under `app/account/[accountId]/`,
   whose layout provides the store (`usePerAccountStore`).
 
@@ -96,6 +100,8 @@ relative imports with the `.ts` extension, no `@/` alias,
 `import type` for types, no enums or constructor parameter properties.
 The test goes next to the file as `*.test.ts`.
 A fake server for the event queue is in `update-machine.test.ts`.
+Example server data (users, snapshot, messages) is in `lib/test/example-data.ts`;
+add builders there rather than writing objects out in tests.
 
 ## App identity
 

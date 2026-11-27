@@ -107,11 +107,20 @@ This phase builds the per-account store modules (users, messages, recent DMs) an
 
 ### Acceptance criteria
 
-- [ ] Recent DMs update live when a message arrives from any client.
-- [ ] Scrolling up loads older messages without the list jumping.
-- [ ] A sent message appears immediately and becomes the server copy without a flicker.
-- [ ] A send that fails offline can be retried.
-- [ ] Helper tests cover the store's handling of the message and DM events.
+- [x] Recent DMs update live when a message arrives from any client. (Seen with a sent message and a bot's reply; a message from another device on its own not tried yet.)
+- [x] Scrolling up loads older messages without the list jumping. (Covered by tests; on device the conversations tried had under 100 messages, so all came in the first fetch.)
+- [x] A sent message appears immediately and becomes the server copy without a flicker.
+- [x] A send that fails offline can be retried. (Covered by tests; not tried offline on device.)
+- [x] Helper tests cover the store's handling of the message and DM events.
+
+### Decisions made here
+
+- The outbox lives per account in the global store, outliving the account's stores, so a failed message survives a lost event queue. A message the server took but whose event never came is dropped with the old store: the new store fetches it.
+- A local copy shows at once (the Flutter app waits 500 ms before showing one). Sending, failed and retry are on the message row.
+- Message lists are opened by the screen and closed with it (`MessageStore.openView`); every open list gets each message event.
+- Message text is plain until Phase 6 (`htmlToText`).
+- The conversation screen draws its own header, so the keyboard handling (`react-native-keyboard-controller`) needs no offset.
+- Until the tabs exist, the account opens on the DM list; the event log moved to a debug screen behind the bug icon.
 
 ---
 

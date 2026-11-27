@@ -11,9 +11,12 @@ import {
 } from "@/features/accounts/helpers/account-storage";
 import type { Account } from "@/features/accounts/types/account";
 import { notifyHoneybadger } from "@/features/error-reporting/helpers/honeybadger";
+import { apiNarrow } from "@/features/messages/helpers/narrow";
+import { Outbox } from "@/features/messages/store/outbox";
 import { Notifier } from "@/lib/store/notifier";
 import { createZulipApi } from "@/lib/zulip/api-client";
 import { getEvents, registerQueue } from "@/lib/zulip/routes/events";
+import { getMessages, sendDirectMessage } from "@/lib/zulip/routes/messages";
 
 type NewAccount = Omit<Account, "id"> & { apiKey: string };
 
@@ -35,6 +38,7 @@ class GlobalStore extends Notifier {
 
   private readonly apiKeys = new Map<number, string>();
   private readonly machines = new Map<number, UpdateMachine>();
+  private readonly outboxes = new Map<number, Outbox>();
 
   async load(): Promise<void> {
     if (this.loaded) return;
@@ -93,6 +97,7 @@ class GlobalStore extends Notifier {
 
   async removeAccount(accountId: number): Promise<void> {
     this.disposeMachine(accountId);
+    this.outboxes.delete(accountId);
     this.apiKeys.delete(accountId);
     this.accounts = this.accounts.filter((account) => account.id !== accountId);
     this.notify();
@@ -134,10 +139,24 @@ class GlobalStore extends Notifier {
           zulipVersion: snapshot.zulip_version,
           zulipFeatureLevel: snapshot.zulip_feature_level,
         });
+        const outbox = this.outbox(accountId);
+        outbox.dropSent();
         return new PerAccountStore({
           accountId,
           realmUrl: account.realmUrl,
           snapshot,
+          outbox,
+          messagesApi: {
+            getMessages: (args) =>
+              getMessages(api, { ...args, narrow: apiNarrow(args.narrow) }),
+            sendMessage: (args) =>
+              sendDirectMessage(api, {
+                to: args.narrow.allRecipientIds,
+                content: args.content,
+                queueId: args.queueId,
+                localId: args.localId,
+              }),
+          },
         });
       },
       reportError: (error, context) =>
@@ -152,6 +171,16 @@ class GlobalStore extends Notifier {
     this.machines.set(accountId, machine);
     machine.start();
     return machine;
+  }
+
+  /** The account's unsent messages, kept across its stores. */
+  private outbox(accountId: number): Outbox {
+    let outbox = this.outboxes.get(accountId);
+    if (!outbox) {
+      outbox = new Outbox();
+      this.outboxes.set(accountId, outbox);
+    }
+    return outbox;
   }
 
   /** The app came to the foreground: retry now whatever was backing off. */

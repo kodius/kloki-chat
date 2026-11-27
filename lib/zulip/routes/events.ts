@@ -48,6 +48,10 @@ export const registerQueue = async (
     full_name: "string",
     email: "string",
     event_queue_longpoll_timeout_seconds: "number",
+    realm_users: "array",
+    realm_non_active_users: "array",
+    cross_realm_bots: "array",
+    recent_private_conversations: "array",
   });
 };
 

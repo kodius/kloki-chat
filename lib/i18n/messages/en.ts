@@ -17,6 +17,24 @@ export const en = {
     signInHere: "Sign in here",
     backToKlokiGo: "Back to Kloki GO",
   },
+  dms: {
+    title: "Direct messages",
+    empty: "No direct messages yet.",
+    you: "you",
+  },
+  conversation: {
+    back: "Back",
+    loading: "Loading messages…",
+    loadFailed: "Couldn't load the messages.",
+    empty: "No messages yet. Say hello!",
+    composePlaceholder: "Message {name}",
+    composePlaceholderSelf: "Write yourself a note",
+    send: "Send",
+    sending: "Sending…",
+    failed: "Not sent. Tap to try again.",
+    today: "Today",
+    yesterday: "Yesterday",
+  },
   account: {
     loading: "Loading your chat…",
     connected: "Connected",
@@ -27,6 +45,7 @@ export const en = {
     signOut: "Sign out",
     events: "Events from the server",
     noEvents: "No events yet. Send a message from another device.",
+    debug: "Debug",
     lastEvent: "Last event: {id}",
   },
 };

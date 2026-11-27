@@ -1,5 +1,5 @@
-import { AccountHomePlaceholder } from "@/features/account-store/components/account-home-placeholder";
+import { DmListScreen } from "@/features/dms/components/dm-list-screen";
 
 export default function AccountHome() {
-  return <AccountHomePlaceholder />;
+  return <DmListScreen />;
 }

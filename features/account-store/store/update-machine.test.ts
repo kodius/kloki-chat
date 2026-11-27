@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
 
+import { snapshot } from "../../../lib/test/example-data.ts";
 import { ApiError } from "../../../lib/zulip/api-error.ts";
 import type { InitialSnapshot, ZulipEvent } from "../../../lib/zulip/types.ts";
 import { PerAccountStore } from "./per-account-store.ts";
@@ -9,22 +10,6 @@ import {
   UpdateMachine,
   type EventQueueApi,
 } from "./update-machine.ts";
-
-const snapshot = (
-  overrides: Partial<InitialSnapshot> = {},
-): InitialSnapshot => ({
-  queue_id: "queue-1",
-  last_event_id: -1,
-  zulip_version: "11.0",
-  zulip_feature_level: 400,
-  realm_name: "Kodius",
-  realm_icon_url: "/icon.png",
-  user_id: 7,
-  full_name: "Dino",
-  email: "dino@kodius.com",
-  event_queue_longpoll_timeout_seconds: 90,
-  ...overrides,
-});
 
 const networkError = () =>
   new ApiError({

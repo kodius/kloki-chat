@@ -1,0 +1,83 @@
+import type { ZulipApi } from "../api-client.ts";
+import { ApiError } from "../api-error.ts";
+import type { Message } from "../types.ts";
+
+export type ApiNarrow = { operator: string; operand: unknown }[];
+
+/** https://zulip.com/api/get-messages */
+export const getMessages = async (
+  api: ZulipApi,
+  args: {
+    narrow: ApiNarrow;
+    anchor: "newest" | "oldest" | "first_unread" | number;
+    includeAnchor: boolean;
+    numBefore: number;
+    numAfter: number;
+  },
+): Promise<{
+  messages: Message[];
+  foundOldest: boolean;
+  foundNewest: boolean;
+}> => {
+  const json = await api.request("getMessages", (init) =>
+    api.client.GET("/messages", {
+      ...init,
+      params: {
+        query: {
+          // A JSON list, which the generated type spells as a string.
+          narrow: args.narrow as unknown as string,
+          anchor: String(args.anchor),
+          include_anchor: args.includeAnchor,
+          num_before: args.numBefore,
+          num_after: args.numAfter,
+          apply_markdown: true,
+          client_gravatar: false,
+          allow_empty_topic_name: true,
+        },
+      },
+    }),
+  );
+  const { messages, found_oldest, found_newest } = json;
+  if (
+    !Array.isArray(messages) ||
+    typeof found_oldest !== "boolean" ||
+    typeof found_newest !== "boolean"
+  ) {
+    throw new ApiError({
+      kind: "malformed",
+      routeName: "getMessages",
+      httpStatus: 200,
+      message: "missing `messages`, `found_oldest` or `found_newest`",
+    });
+  }
+  return {
+    messages: messages as Message[],
+    foundOldest: found_oldest,
+    foundNewest: found_newest,
+  };
+};
+
+/**
+ * https://zulip.com/api/send-message, to a DM conversation.
+ *
+ * `queueId` and `localId` make the message's event carry `local_message_id`,
+ * which is how the app swaps its local copy for the real one.
+ */
+export const sendDirectMessage = async (
+  api: ZulipApi,
+  args: { to: number[]; content: string; queueId: string; localId: string },
+): Promise<void> => {
+  await api.request("sendMessage", (init) =>
+    api.client.POST("/messages", {
+      ...init,
+      body: {
+        type: "direct",
+        to: args.to,
+        content: args.content,
+        queue_id: args.queueId,
+        local_id: args.localId,
+        read_by_sender: true,
+      },
+    }),
+  );
+};

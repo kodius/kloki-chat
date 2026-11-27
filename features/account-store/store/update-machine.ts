@@ -79,6 +79,7 @@ export class UpdateMachine extends Notifier {
   dispose(): void {
     this.disposed = true;
     this.wakeController.abort();
+    if (this.state.status === "ready") this.state.store.dispose();
   }
 
   /**
@@ -115,8 +116,10 @@ export class UpdateMachine extends Notifier {
       const snapshot = await this.registerWithRetry();
       if (!snapshot) return;
 
+      const previous = this.state.status === "ready" ? this.state.store : null;
       const store = this.deps.createStore(snapshot);
       this.setState({ status: "ready", store, recovering: false });
+      previous?.dispose();
 
       const outcome = await this.poll(store);
       if (outcome === "disposed") return;

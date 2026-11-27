@@ -1,6 +1,6 @@
 import { ApiError } from "./api-error.ts";
 
-type FieldType = "string" | "number";
+type FieldType = "string" | "number" | "array";
 
 /**
  * Checks that a response has the fields this app is about to rely on, and
@@ -14,7 +14,9 @@ export const checkFields = <T>(
   fields: { [K in keyof T]: FieldType },
 ): T => {
   for (const [name, type] of Object.entries(fields)) {
-    if (typeof json[name] !== type) {
+    const value = json[name];
+    const ok = type === "array" ? Array.isArray(value) : typeof value === type;
+    if (!ok) {
       throw new ApiError({
         kind: "malformed",
         routeName,

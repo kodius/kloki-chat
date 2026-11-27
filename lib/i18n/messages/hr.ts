@@ -19,6 +19,24 @@ export const hr: Messages = {
     signInHere: "Prijavi se ovdje",
     backToKlokiGo: "Natrag u Kloki GO",
   },
+  dms: {
+    title: "Privatne poruke",
+    empty: "Još nema privatnih poruka.",
+    you: "ti",
+  },
+  conversation: {
+    back: "Natrag",
+    loading: "Učitavam poruke…",
+    loadFailed: "Poruke se nisu mogle učitati.",
+    empty: "Još nema poruka. Pozdravi!",
+    composePlaceholder: "Poruka za {name}",
+    composePlaceholderSelf: "Zapiši si bilješku",
+    send: "Pošalji",
+    sending: "Šaljem…",
+    failed: "Nije poslano. Dodirni za ponovni pokušaj.",
+    today: "Danas",
+    yesterday: "Jučer",
+  },
   account: {
     loading: "Učitavam tvoj chat…",
     connected: "Povezano",
@@ -29,6 +47,7 @@ export const hr: Messages = {
     signOut: "Odjava",
     events: "Događaji s poslužitelja",
     noEvents: "Još nema događaja. Pošalji poruku s drugog uređaja.",
+    debug: "Debug",
     lastEvent: "Zadnji događaj: {id}",
   },
 };

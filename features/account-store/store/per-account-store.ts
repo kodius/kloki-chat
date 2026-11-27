@@ -1,5 +1,18 @@
 import { Notifier } from "../../../lib/store/notifier.ts";
 import type { InitialSnapshot, ZulipEvent } from "../../../lib/zulip/types.ts";
+import { RecentDmConversations } from "../../dms/store/recent-dm-conversations.ts";
+import {
+  MessageStore,
+  type MessagesApi,
+} from "../../messages/store/message-store.ts";
+import { Outbox } from "../../messages/store/outbox.ts";
+import { UserStore } from "../../users/store/user-store.ts";
+
+/** For a store that never fetches or sends, as in tests of other parts. */
+const OFFLINE_API: MessagesApi = {
+  getMessages: () => Promise.reject(new Error("offline")),
+  sendMessage: () => Promise.reject(new Error("offline")),
+};
 
 /** How many events the debug log keeps. */
 const EVENT_LOG_SIZE = 50;
@@ -45,10 +58,16 @@ export class PerAccountStore extends Notifier {
   /** The latest events, newest first, for the debug screen. */
   eventLog: EventLogEntry[] = [];
 
+  readonly users: UserStore;
+  readonly recentDms: RecentDmConversations;
+  readonly messages: MessageStore;
+
   constructor(init: {
     accountId: number;
     realmUrl: string;
     snapshot: InitialSnapshot;
+    messagesApi?: MessagesApi;
+    outbox?: Outbox;
   }) {
     super();
     const { snapshot } = init;
@@ -65,6 +84,23 @@ export class PerAccountStore extends Notifier {
     this.realmIconUrl = snapshot.realm_icon_url;
     this.selfFullName = snapshot.full_name;
     this.selfEmail = snapshot.email;
+
+    this.users = new UserStore(snapshot);
+    this.recentDms = new RecentDmConversations(
+      snapshot.recent_private_conversations,
+      snapshot.user_id,
+    );
+    this.messages = new MessageStore({
+      api: init.messagesApi ?? OFFLINE_API,
+      outbox: init.outbox ?? new Outbox(),
+      selfUserId: snapshot.user_id,
+      queueId: snapshot.queue_id,
+    });
+  }
+
+  /** The store was replaced, or the account removed. */
+  dispose(): void {
+    this.messages.dispose();
   }
 
   /**
@@ -79,8 +115,14 @@ export class PerAccountStore extends Notifier {
         this.handleRealmEvent(event);
         break;
       case "realm_user":
+        this.users.handleRealmUserEvent(event);
         this.handleRealmUserEvent(event);
         break;
+      case "message": {
+        const message = this.messages.handleMessageEvent(event);
+        if (message) this.recentDms.handleMessage(message);
+        break;
+      }
     }
 
     this.lastEventId = event.id;
