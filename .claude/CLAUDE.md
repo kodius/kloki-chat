@@ -56,10 +56,46 @@ restart it with `npx expo start --clear` before debugging the code.
   See `.kai/react-native-project-structure.md`.
 - Colors only through tokens: classes from `global.css`, or `useThemeColor` / `lib/tokens.ts`.
   `pnpm check:tokens` keeps the two files in sync.
-  Dark mode follows the device: dark values live in `.dark:root` in `global.css`.
+  Dark mode follows the device: dark values live in the
+  `@media (prefers-color-scheme: dark)` block of `global.css`.
 - Strings in `lib/i18n/messages/{en,hr}.ts`; `en` is the type, `hr` must match it.
-- Tests are `node --test` on pure helpers (`*.test.ts` next to the file).
 - Keep comments minimal: only context the code can't say.
+
+## Architecture
+
+- **Zulip API** (`lib/zulip/`). One function per endpoint in `routes/`,
+  named after the API doc's slug (`registerQueue`, `getEvents`),
+  taking a `ZulipApi` first. Request types come from `zulip-schema.d.ts`
+  (`pnpm generate:zulip`, from `../zulip`). The spec marks no response field
+  as required, so what the app reads from a response is typed by hand in
+  `types.ts` and checked where it enters (`checkFields`).
+  Every failure is an `ApiError` with a `kind` (network / server / zulip / malformed).
+  Parameters: strings go raw, everything else as JSON (`encodeParams`);
+  wrap a string the server reads as JSON in `jsonParam`.
+- **Stores** (`lib/store/`). A store is a class extending `Notifier`:
+  plain mutable fields, `notify()` after a change. Components read it with
+  `useWatch(store)` and take values straight off it during render.
+  No Redux, no React Query for server state the event queue owns.
+- **`globalStore`** (`features/accounts/`): the signed-in accounts
+  (list in the key-value store, API keys in the Keychain / Keystore)
+  and one `UpdateMachine` per opened account.
+- **`UpdateMachine` and `PerAccountStore`** (`features/account-store/`).
+  The machine registers an event queue, builds the store from the snapshot,
+  then long-polls and feeds each event to `store.handleEvent`.
+  A lost queue or an unexpected error replaces the whole store.
+  Nothing else may change a store: all server data arrives as the snapshot or an event.
+  New kinds of data (users, channels, messages…) become stores owned by `PerAccountStore`.
+- **Routes**: an account's screens live under `app/account/[accountId]/`,
+  whose layout provides the store (`usePerAccountStore`).
+
+### Pure modules and tests
+
+Logic that doesn't need React Native (parsers, stores, the machine)
+is written to run under plain Node, which is how it is tested:
+relative imports with the `.ts` extension, no `@/` alias,
+`import type` for types, no enums or constructor parameter properties.
+The test goes next to the file as `*.test.ts`.
+A fake server for the event queue is in `update-machine.test.ts`.
 
 ## App identity
 

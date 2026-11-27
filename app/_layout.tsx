@@ -2,11 +2,12 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { useColorScheme } from "react-native";
+import { AppState, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { globalStore } from "@/features/accounts/store/global-store";
 import { initHoneybadger } from "@/features/error-reporting/helpers/honeybadger";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { I18nProvider } from "@/lib/i18n/i18n-context";
@@ -28,7 +29,18 @@ export default function RootLayout() {
   const [initialLocale, setInitialLocale] = useState<Lang | null>(null);
 
   useEffect(() => {
-    resolveInitialLocale().then(setInitialLocale);
+    // The first screen depends on both: which language, and whether anyone
+    // is signed in.
+    Promise.all([resolveInitialLocale(), globalStore.load()]).then(([locale]) =>
+      setInitialLocale(locale),
+    );
+  }, []);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") globalStore.wakeAll();
+    });
+    return () => subscription.remove();
   }, []);
 
   useEffect(() => {
@@ -69,7 +81,14 @@ const RootLayoutNav = () => {
           name="(auth)"
           options={{ headerShown: false, animation: "fade" }}
         />
-        <Stack.Screen name="kloki-login" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="kloki-login"
+          options={{ headerShown: false, animation: "fade" }}
+        />
+        <Stack.Screen
+          name="account/[accountId]"
+          options={{ headerShown: false, animation: "fade" }}
+        />
       </Stack>
     </ThemeProvider>
   );

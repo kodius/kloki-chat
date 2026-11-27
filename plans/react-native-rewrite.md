@@ -50,7 +50,7 @@ Write a short doc on running it and on reading the Flutter reference through a w
 - [x] App builds and launches on an iOS simulator and an Android emulator with the production identifiers. On Android it installs as an update over the Flutter build (same package, same debug key).
 - [x] `typecheck`, `lint`, `format:check`, `check:tokens` and `test` all pass.
 - [x] Light and dark theme follow the device, switching live. The UI language follows the device locale (hr / en).
-  Two fixes were needed. On iOS, `plugins/with-key-window-appearance` makes RN read the real appearance under the scene lifecycle. On both platforms, a patch to react-native-css passes `inlineVariables: false` from `metro.config.ts` to its compiler, which otherwise baked every `--color-*` token into its light hex at build time. Verified on iOS; Android dark not yet seen (the emulator stalled).
+  Two fixes were needed. On iOS, `plugins/with-key-window-appearance` makes RN read the real appearance under the scene lifecycle. On both platforms, a patch to react-native-css passes `inlineVariables: false` from `metro.config.ts` to its compiler, which otherwise baked every `--color-*` token into its light hex at build time. Verified on iOS and Android.
 - [ ] A thrown test error shows up in Honeybadger from a release build.
   **Open**: needs a Kloki Chat project in Honeybadger and its key in `.env` / `.env.production`.
 - [x] Opening `konvo://kloki-login?...` launches the app (iOS and Android).
@@ -72,11 +72,21 @@ Generate the Zulip API types and build the API client with its serializer, auth 
 
 ### Acceptance criteria
 
-- [ ] Signing in from the app's button, and from Kloki GO's "Open chat", both land on the placeholder home, signed in.
-- [ ] Non-Kloki realms in the link are rejected with an error.
-- [ ] The account survives an app restart, and the API key is in the secure store.
-- [ ] The event queue polls, retries with backoff, and re-registers after queue expiry; a debug view shows the events.
+- [x] Signing in from the app's button, and from Kloki GO's "Open chat", both land on the placeholder home, signed in. (Against dev. The link with a fresh token: iOS and Android. The full browser sign-in, session included: iOS only so far.)
+- [x] Non-Kloki realms in the link are rejected with an error, before any request.
+- [x] The account survives an app restart, and the API key is in the secure store.
+- [x] The event queue polls, retries with backoff, and re-registers after queue expiry; a debug view shows the events. (Live polling seen on device; retry, expiry and revoked-key paths are covered by tests against a fake server.)
 - [ ] The sign-in screen tells upgraders why they need to sign in again.
+  **Moved to Phase 16.** Knowing someone upgraded means finding the Flutter database, which on iOS sits in the app group container. That check belongs with deleting that database (it holds the old API keys), at the cutover.
+
+### Decisions made here
+
+- Responses are typed by hand (`lib/zulip/types.ts`): the server's OpenAPI file marks no response field as required. The generated types cover requests.
+- The JWT sign-in uses `expo/fetch` with `redirect: "manual"`; no native module was needed.
+- Stores are mutable classes with a version counter (`Notifier` + `useWatch`), not immutable state.
+- Per-account screens are under `/account/[accountId]/`.
+- `EXPO_PUBLIC_KLOKI_WEB_HOST` picks Kloki's web for the browser sign-in (production when unset).
+- Not done yet: aborting a stalled poll on a network change (the Flutter app does, through a connectivity monitor). The poll's timeout covers it meanwhile, more slowly.
 
 ---
 
@@ -375,13 +385,14 @@ Unsupported constructs fall back to the TeX source.
 - A parity pass against the Flutter app, screen by screen, with gaps fixed or explicitly waived.
 - Deploy tooling (fastlane lanes, the deploy script, release notes) carried over from GO and the current chat app.
 - Signing with the existing keys, and a version above the Flutter build.
+- The upgrade from the Flutter build: find its database (`zulip.db`; on iOS in the app group container `group.com.kodius.klokichat`), delete it, since it holds the old API keys, and when one was found, tell the person on the sign-in screen why they need to sign in again.
 - A TestFlight and Play internal round, then a staged rollout.
 - After the rollout, `rn` becomes the default branch and Flutter `master` is archived.
 
 ### Acceptance criteria
 
 - [ ] The parity checklist is complete, and any waived item is approved.
-- [ ] The build installs as an update over the Flutter app on both platforms, the user lands on sign-in, and sign-in works.
+- [ ] The build installs as an update over the Flutter app on both platforms, the user lands on sign-in with the note for upgraders, and sign-in works. The Flutter database is gone afterwards.
 - [ ] Deploy runs end to end: build, then submit with release notes.
 - [ ] Honeybadger shows no new crash class during the staged rollout before going to 100%.
 - [ ] The default branch is switched and the docs describe the RN app.

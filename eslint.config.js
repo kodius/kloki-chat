@@ -18,6 +18,7 @@ module.exports = defineConfig([
       "modules/*/android/*",
       "modules/*/ios/*",
       "schema.d.ts",
+      "zulip-schema.d.ts",
     ],
   },
   {

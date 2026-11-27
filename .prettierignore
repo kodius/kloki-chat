@@ -11,3 +11,4 @@ google-services.json
 GoogleService-Info.plist
 .kai
 pnpm-workspace.yaml
+zulip-schema.d.ts

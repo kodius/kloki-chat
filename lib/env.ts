@@ -13,3 +13,10 @@ export const IS_DEV_ENV = ENVIRONMENT !== "production";
 // crash reporting stays off. The app still launches (same reasoning as the
 // lazily-resolved API base URL: a missing env var must not brick startup).
 export const HONEYBADGER_API_KEY = process.env.EXPO_PUBLIC_HONEYBADGER_API_KEY;
+
+/**
+ * Kloki's web app, where "Sign in through Kloki" happens. Production unless
+ * the build says otherwise, so a release can never point at dev by omission.
+ */
+export const KLOKI_WEB_HOST =
+  process.env.EXPO_PUBLIC_KLOKI_WEB_HOST ?? "https://kloki.app";
