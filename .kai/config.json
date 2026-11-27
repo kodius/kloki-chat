@@ -1,0 +1,60 @@
+{
+  "version": 2,
+  "preset": "react-native",
+  "installedAt": "2026-04-16T06:54:14.845Z",
+  "updatedAt": "2026-05-06T07:37:38.418Z",
+  "instructions": [
+    {
+      "id": "react-native-project-structure",
+      "filenames": [
+        "react-native-project-structure.md"
+      ],
+      "installedAt": "2026-05-06T07:37:37.796Z"
+    },
+    {
+      "id": "react",
+      "filenames": [
+        "react.md",
+        "react-common.md",
+        "react-conditional-rendering.md",
+        "react-query.md"
+      ],
+      "installedAt": "2026-05-06T07:37:38.417Z"
+    },
+    {
+      "id": "types",
+      "filenames": [
+        "types.md",
+        "types-common.md",
+        "types-utility-types.md",
+        "types-zod.md"
+      ],
+      "installedAt": "2026-05-06T07:37:38.370Z"
+    },
+    {
+      "id": "react-native",
+      "filenames": [
+        "react-native.md",
+        "react-native-common.md",
+        "react-native-styling.md"
+      ],
+      "installedAt": "2026-05-06T07:37:38.308Z"
+    },
+    {
+      "id": "react-native-form",
+      "filenames": [
+        "react-native-form.md",
+        "form-common.md",
+        "form-input.md"
+      ],
+      "installedAt": "2026-05-06T07:37:38.201Z"
+    },
+    {
+      "id": "primitives-react-native",
+      "filenames": [
+        "primitives-react-native.md"
+      ],
+      "installedAt": "2026-05-06T07:37:37.749Z"
+    }
+  ]
+}

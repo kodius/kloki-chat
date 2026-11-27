@@ -5,8 +5,11 @@ Every Kloki client company has its own chat organization,
 at `https://<slug>.chat.kloki.app`,
 and people sign in with their Kloki account.
 
-The app is a fork of [zulip-flutter][], the official Zulip app,
-built with Flutter.
+This branch (`rn`) is the React Native / Expo rewrite,
+built the same way as Kloki GO;
+see [the plan](plans/react-native-rewrite.md).
+The live app is still the Flutter one on `master`,
+a fork of [zulip-flutter][], the official Zulip app.
 The server is Kodius's fork of the Zulip server
 (repo `kodius/zulip`), deployed from boro's `.kubernetes/zulip/`.
 The chat is its own app, not a screen in Kloki GO:
@@ -20,7 +23,7 @@ a fork of the React Native zulip-mobile.
 
 ## Docs
 
-* [Dev setup](docs/setup.md): running the app, tests, conventions
+* [Dev setup](docs/setup.md): running the RN app, checks, the Flutter reference
 * [Signing in with Kloki](docs/kloki-login.md):
   the first screen, the Kloki GO link, switching companies
 * [Push notifications](docs/push-notifications.md)

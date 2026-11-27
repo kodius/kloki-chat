@@ -1,0 +1,13 @@
+android
+ios
+dist
+node_modules
+modules/*/android
+modules/*/ios
+schema.d.ts
+pnpm-lock.yaml
+*.md
+google-services.json
+GoogleService-Info.plist
+.kai
+pnpm-workspace.yaml

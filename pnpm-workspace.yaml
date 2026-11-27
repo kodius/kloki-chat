@@ -1,0 +1,7 @@
+nodeLinker: hoisted
+
+allowBuilds:
+  unrs-resolver: false
+
+overrides:
+  lightningcss: 1.30.1

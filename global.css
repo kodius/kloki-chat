@@ -1,0 +1,586 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css";
+
+@import "nativewind/theme";
+
+:root {
+  /* Base */
+  --base-50: 0 0% 97.3%;
+  --base-100: 0 0% 94.9%;
+  --base-200: 0 0% 92.9%;
+
+  /* Neutral scale */
+  --neutral-50: 0 0% 97.3%;
+  --neutral-100: 0 0% 92.5%;
+  --neutral-200: 0 0% 82.7%;
+  --neutral-300: 0 0% 63.1%;
+  --neutral-400: 0 0% 51%;
+  --neutral-500: 0 0% 38.8%;
+  --neutral-600: 0 0% 27.1%;
+  --neutral-700: 0 0% 14.5%;
+  --neutral-800: 0 0% 10.2%;
+  --neutral-900: 0 0% 5.1%;
+  --neutral-950: 0 0% 2%;
+
+  /* Primary scale */
+  --primary-50: 231 60% 93.1%;
+  --primary-100: 234 56.9% 90%;
+  --primary-200: 234 58.6% 82.9%;
+  --primary-300: 237 59% 77.1%;
+  --primary-400: 239 58.2% 70%;
+  --primary-500: 241 58.5% 64.1%;
+  --primary-600: 243 58.1% 57.8%;
+  --primary-700: 245 58.4% 52%;
+  --primary-800: 243 58.4% 34.9%;
+  --primary-900: 241 58.6% 17.1%;
+  --primary-950: 240 56.5% 9%;
+
+  /* Danger scale */
+  --danger-50: 0 72.2% 94.7%;
+  --danger-100: 0 72.2% 92.2%;
+  --danger-200: 0 100% 85.3%;
+  --danger-300: 0 72.1% 76.1%;
+  --danger-400: 0 71.6% 66.9%;
+  --danger-500: 0 72.2% 59%;
+  --danger-600: 0 72% 51%;
+  --danger-700: 0 72.2% 38%;
+  --danger-800: 0 71.4% 26.1%;
+  --danger-900: 0 72.7% 12.9%;
+  --danger-950: 0 73.3% 5.9%;
+
+  /* Success scale */
+  --success-50: 141 84% 93%;
+  --success-100: 141 84% 93%;
+  --success-200: 141 78.9% 85.1%;
+  --success-300: 141 84% 93%;
+  --success-400: 111 49.3% 73.7%;
+  --success-500: 111 51.3% 61.4%;
+  --success-600: 111 40.3% 62.5%;
+  --success-700: 111 45.9% 57.3%;
+  --success-800: 111 38.9% 50.6%;
+  --success-900: 110 55.6% 30%;
+  --success-950: 111 34.7% 19.2%;
+
+  /* Orange scale */
+  --orange-50: 33 100% 96%;
+  --orange-100: 35 100% 90%;
+  --orange-200: 34 100% 82%;
+  --orange-300: 35 100% 74%;
+  --orange-400: 34 100% 71%;
+  --orange-500: 32 96% 58%;
+  --orange-600: 30 95% 48%;
+  --orange-700: 27 92% 42%;
+  --orange-800: 24 88% 34%;
+  --orange-900: 22 82% 27%;
+  --orange-950: 20 84% 16%;
+
+  /* Yellow scale */
+  --yellow-50: 46 100% 96%;
+  --yellow-100: 42 94.7% 92.5%;
+  --yellow-200: 45 95% 86%;
+  --yellow-300: 45 92% 82%;
+  --yellow-400: 42 94.5% 78.4%;
+  --yellow-500: 44 90% 62%;
+  --yellow-600: 43 90% 50%;
+  --yellow-700: 41 88% 40%;
+  --yellow-800: 39 85% 32%;
+  --yellow-900: 38 82% 24%;
+  --yellow-950: 37 80% 15%;
+
+  /* Amber scale */
+  --amber-50: 48 100% 96%;
+  --amber-100: 48 96% 89%;
+  --amber-200: 48 97% 77%;
+  --amber-300: 46 97% 65%;
+  --amber-400: 43 96% 56%;
+  --amber-500: 38 92% 50%;
+  --amber-600: 32 95% 44%;
+  --amber-700: 26 90% 37%;
+  --amber-800: 23 83% 31%;
+  --amber-900: 22 78% 26%;
+  --amber-950: 21 92% 14%;
+  --amber: var(--amber-500);
+  --amber-foreground: 0 0% 97.3%;
+
+  /* Blue scale */
+  --blue-50: 209 92% 95.1%;
+  --blue-100: 208 90.2% 92%;
+  --blue-200: 207 78.6% 89%;
+  --blue-300: 207 88.9% 85.9%;
+  --blue-400: 207 77.1% 79.4%;
+  --blue-500: 207 89.7% 77.1%;
+  --blue-600: 205 73.7% 61.2%;
+  --blue-700: 204 67.6% 48.4%;
+  --blue-800: 203 82.1% 41.6%;
+  --blue-900: 202 100% 34.7%;
+  --blue-950: 206 100% 19%;
+
+  /* Violet scale.
+     Mobile-only, and a consolidation rather than a new hue: `--day-off-*` was
+     already a 270° pair declared here and nowhere in the web app, and parental
+     leave carried a second, near-identical violet written out by hand in
+     `leave-type-tokens.ts`. One scale now serves both. `violet-400` is the old
+     `--day-off-approved` to the digit.
+
+     Parental leave does not follow `--color-parentalLeave-approved` (blue-500)
+     for the reason that token has always been wrong on a phone: it sits one
+     stop off sick leave's blue-300, which separates fine on a wide gantt bar and
+     collapses into one colour on a 30dp icon. The web's own
+     `getAbsenceTextColor` and `getAbsenceHeaderTint` both answer violet here. */
+  --violet-50: 270 60% 97%;
+  --violet-100: 270 58% 94%;
+  --violet-200: 270 55% 88%;
+  --violet-300: 270 52% 80%;
+  --violet-400: 270 50% 65%;
+  --violet-500: 270 50% 58%;
+  --violet-600: 270 50% 50%;
+  --violet-700: 270 52% 43%;
+  --violet-800: 270 54% 34%;
+  --violet-900: 270 56% 22%;
+  --violet-950: 270 58% 13%;
+
+  /* Day-off. Two stops of the scale above, kept under their own names because
+     the gantt reads them through `--color-dayOff-*`. */
+  --day-off-approved: var(--violet-400);
+  --day-off-pending: var(--violet-300);
+
+  /* Slate scale.
+     Mobile-only, and the hue neutral does not have. "Odsutnost" is the one
+     leave type with no balance or policy behind it, and it needs a grey that is
+     still its own colour: `unpaid` already holds `neutral`, and the rule the
+     leave palette turns on is that no two types share a scale. Written as one
+     scale here because it was three hand-mixed tables before — the chip, the
+     gantt bar and the team scatter each carried their own 222° greys, a few
+     points of lightness apart. */
+  --slate-50: 222 14% 96%;
+  --slate-100: 222 16% 92%;
+  --slate-200: 222 14% 84%;
+  --slate-300: 222 14% 72%;
+  --slate-400: 222 16% 60%;
+  --slate-500: 222 14% 52%;
+  --slate-600: 222 16% 44%;
+  --slate-700: 222 16% 38%;
+  --slate-800: 222 18% 32%;
+  --slate-900: 222 20% 26%;
+  --slate-950: 222 22% 16%;
+
+  /* Semantic UI tokens */
+  --logo: var(--primary-700);
+  /* The redesign: every neutral carries a trace of the icon's indigo, so the
+     page, the ink and the hairlines read as one family with the hero card.
+     #F5F4FA ground, #17153A ink. */
+  --background: 252 33% 97%;
+  --foreground: 244 47% 16%;
+  --primary: 245 58.4% 52%;
+  --primary-foreground: 0 0% 97.3%;
+  --secondary: 0 0% 14.5%;
+  --secondary-foreground: 0 0% 97.3%;
+  --muted: 249 33% 95.5%;
+  /* neutral-500, not -400: #828282 read at 3.8:1 on white and 3.6:1 on the
+     page ground, under the 4.5:1 small text needs. Every caption, hint and
+     secondary line in the app is this colour. */
+  --muted-foreground: 245 15% 44%;
+  --accent: 231 60% 93.1%;
+  --accent-foreground: 243 58.4% 34.9%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 97.3%;
+  --card: 0 0% 100%;
+  --card-foreground: 244 47% 16%;
+  --popover: var(--neutral-50);
+  --popover-foreground: var(--neutral-700);
+  --border: 250 40% 90%;
+  --input: 0 0% 63.1%;
+  --ring: 0 0% 14.5%;
+}
+
+@theme extend {
+  /* Screen edge spacing — single source of truth for device-edge padding */
+  --spacing-screen: 1.5rem;
+
+  /* Kloki design-system shadows */
+  --shadow-1:
+    0 1px 2px rgba(23, 21, 58, 0.06), 0 8px 18px -10px rgba(23, 21, 58, 0.1);
+
+  /* Semantic UI colors */
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-logo: hsl(var(--logo));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+
+  /* Base scale */
+  --color-base-50: hsl(var(--base-50));
+  --color-base-100: hsl(var(--base-100));
+  --color-base-200: hsl(var(--base-200));
+
+  /* Neutral scale */
+  --color-neutral: hsl(var(--neutral-500));
+  --color-neutral-50: hsl(var(--neutral-50));
+  --color-neutral-100: hsl(var(--neutral-100));
+  --color-neutral-200: hsl(var(--neutral-200));
+  --color-neutral-300: hsl(var(--neutral-300));
+  --color-neutral-400: hsl(var(--neutral-400));
+  --color-neutral-500: hsl(var(--neutral-500));
+  --color-neutral-600: hsl(var(--neutral-600));
+  --color-neutral-700: hsl(var(--neutral-700));
+  --color-neutral-800: hsl(var(--neutral-800));
+  --color-neutral-900: hsl(var(--neutral-900));
+  --color-neutral-950: hsl(var(--neutral-950));
+
+  /* Primary scale */
+  --color-primary-50: hsl(var(--primary-50));
+  --color-primary-100: hsl(var(--primary-100));
+  --color-primary-200: hsl(var(--primary-200));
+  --color-primary-300: hsl(var(--primary-300));
+  --color-primary-400: hsl(var(--primary-400));
+  --color-primary-500: hsl(var(--primary-500));
+  --color-primary-600: hsl(var(--primary-600));
+  --color-primary-700: hsl(var(--primary-700));
+  --color-primary-800: hsl(var(--primary-800));
+  --color-primary-900: hsl(var(--primary-900));
+  --color-primary-950: hsl(var(--primary-950));
+
+  /* Danger scale */
+  --color-danger-50: hsl(var(--danger-50));
+  --color-danger-100: hsl(var(--danger-100));
+  --color-danger-200: hsl(var(--danger-200));
+  --color-danger-300: hsl(var(--danger-300));
+  --color-danger-400: hsl(var(--danger-400));
+  --color-danger-500: hsl(var(--danger-500));
+  --color-danger-600: hsl(var(--danger-600));
+  --color-danger-700: hsl(var(--danger-700));
+  --color-danger-800: hsl(var(--danger-800));
+  --color-danger-900: hsl(var(--danger-900));
+  --color-danger-950: hsl(var(--danger-950));
+
+  /* Success scale */
+  --color-success: hsl(var(--success-600));
+  --color-success-foreground: hsl(var(--primary-foreground));
+  --color-success-50: hsl(var(--success-50));
+  --color-success-100: hsl(var(--success-100));
+  --color-success-200: hsl(var(--success-200));
+  --color-success-300: hsl(var(--success-300));
+  --color-success-400: hsl(var(--success-400));
+  --color-success-500: hsl(var(--success-500));
+  --color-success-600: hsl(var(--success-600));
+  --color-success-700: hsl(var(--success-700));
+  --color-success-800: hsl(var(--success-800));
+  --color-success-900: hsl(var(--success-900));
+  --color-success-950: hsl(var(--success-950));
+
+  /* Yellow scale */
+  --color-yellow-50: hsl(var(--yellow-50));
+  --color-yellow-100: hsl(var(--yellow-100));
+  --color-yellow-200: hsl(var(--yellow-200));
+  --color-yellow-300: hsl(var(--yellow-300));
+  --color-yellow-400: hsl(var(--yellow-400));
+  --color-yellow-500: hsl(var(--yellow-500));
+  --color-yellow-600: hsl(var(--yellow-600));
+  --color-yellow-700: hsl(var(--yellow-700));
+  --color-yellow-800: hsl(var(--yellow-800));
+  --color-yellow-900: hsl(var(--yellow-900));
+  --color-yellow-950: hsl(var(--yellow-950));
+
+  /* Amber scale */
+  --color-amber: hsl(var(--amber));
+  --color-amber-foreground: hsl(var(--amber-foreground));
+  --color-amber-50: hsl(var(--amber-50));
+  --color-amber-100: hsl(var(--amber-100));
+  --color-amber-200: hsl(var(--amber-200));
+  --color-amber-300: hsl(var(--amber-300));
+  --color-amber-400: hsl(var(--amber-400));
+  --color-amber-500: hsl(var(--amber-500));
+  --color-amber-600: hsl(var(--amber-600));
+  --color-amber-700: hsl(var(--amber-700));
+  --color-amber-800: hsl(var(--amber-800));
+  --color-amber-900: hsl(var(--amber-900));
+  --color-amber-950: hsl(var(--amber-950));
+
+  /* Blue scale */
+  --color-blue-50: hsl(var(--blue-50));
+  --color-blue-100: hsl(var(--blue-100));
+  --color-blue-200: hsl(var(--blue-200));
+  --color-blue-300: hsl(var(--blue-300));
+  --color-blue-400: hsl(var(--blue-400));
+  --color-blue-500: hsl(var(--blue-500));
+  --color-blue-600: hsl(var(--blue-600));
+  --color-blue-700: hsl(var(--blue-700));
+  --color-blue-800: hsl(var(--blue-800));
+  --color-blue-900: hsl(var(--blue-900));
+  --color-blue-950: hsl(var(--blue-950));
+
+  /* Violet scale */
+  --color-violet-50: hsl(var(--violet-50));
+  --color-violet-100: hsl(var(--violet-100));
+  --color-violet-200: hsl(var(--violet-200));
+  --color-violet-300: hsl(var(--violet-300));
+  --color-violet-400: hsl(var(--violet-400));
+  --color-violet-500: hsl(var(--violet-500));
+  --color-violet-600: hsl(var(--violet-600));
+  --color-violet-700: hsl(var(--violet-700));
+  --color-violet-800: hsl(var(--violet-800));
+  --color-violet-900: hsl(var(--violet-900));
+  --color-violet-950: hsl(var(--violet-950));
+
+  /* Slate scale */
+  --color-slate-50: hsl(var(--slate-50));
+  --color-slate-100: hsl(var(--slate-100));
+  --color-slate-200: hsl(var(--slate-200));
+  --color-slate-300: hsl(var(--slate-300));
+  --color-slate-400: hsl(var(--slate-400));
+  --color-slate-500: hsl(var(--slate-500));
+  --color-slate-600: hsl(var(--slate-600));
+  --color-slate-700: hsl(var(--slate-700));
+  --color-slate-800: hsl(var(--slate-800));
+  --color-slate-900: hsl(var(--slate-900));
+  --color-slate-950: hsl(var(--slate-950));
+
+  /* Orange scale */
+  --color-orange-50: hsl(var(--orange-50));
+  --color-orange-100: hsl(var(--orange-100));
+  --color-orange-200: hsl(var(--orange-200));
+  --color-orange-300: hsl(var(--orange-300));
+  --color-orange-400: hsl(var(--orange-400));
+  --color-orange-500: hsl(var(--orange-500));
+  --color-orange-600: hsl(var(--orange-600));
+  --color-orange-700: hsl(var(--orange-700));
+  --color-orange-800: hsl(var(--orange-800));
+  --color-orange-900: hsl(var(--orange-900));
+  --color-orange-950: hsl(var(--orange-950));
+
+  /* Leave-type colors */
+  --color-businessTrip-approved: hsl(var(--yellow-400));
+  --color-businessTrip-pending: hsl(var(--yellow-100));
+  --color-wfh-approved: hsl(var(--orange-400));
+  --color-wfh-pending: hsl(var(--orange-100));
+  --color-dayOff-approved: hsl(var(--day-off-approved));
+  --color-dayOff-pending: hsl(var(--day-off-pending));
+  --color-vacation-approved: hsl(var(--success-400));
+  --color-vacation-pending: hsl(var(--success-300));
+  --color-paidLeave-approved: hsl(var(--danger-200));
+  --color-paidLeave-pending: hsl(var(--danger-100));
+  --color-unpaidLeave-approved: hsl(var(--neutral-200));
+  --color-unpaidLeave-pending: hsl(var(--neutral-100));
+  --color-sickLeave-approved: hsl(var(--blue-300));
+  --color-sickLeave-pending: hsl(var(--blue-50));
+  --color-parentalLeave-approved: hsl(var(--blue-500));
+  --color-parentalLeave-pending: hsl(var(--blue-100));
+}
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Core */
+    --background: 0 0% 13%;
+    --foreground: 0 0% 97%;
+
+    /* Primary scale */
+    --primary: 241 58% 64%;
+    /* Was `0 0% 13%` — identical to --background, so every primary-50 wash
+     (login hero panel, pills, chips) rendered as an invisible surface. A dark
+     indigo tint keeps the "primary, but as a background" meaning it has in the
+     light theme. */
+    --primary-50: 240 20% 17%;
+    --primary-100: 241 58% 64%;
+    --primary-200: 239 58% 70%;
+    --primary-300: 237 59% 77%;
+    --primary-400: 239 58% 70%;
+    --primary-500: 241 58% 64%;
+    --primary-600: 234 59% 83%;
+    --primary-700: 234 59% 83%;
+    --primary-800: 234 59% 83%;
+    --primary-900: 241 58% 64%;
+    --primary-950: 240 57% 9%;
+    --primary-foreground: 0 0% 97%;
+
+    /* Secondary */
+    --secondary: 0 0% 97%;
+    --secondary-foreground: 0 0% 13%;
+
+    /* Muted */
+    --muted: 0 0% 39%;
+    /* Was `0 0% 97%` — identical to --foreground, so `variant="muted"` text was
+     not muted at all and every screen lost its second reading level in dark
+     mode. 65% keeps AA contrast on the 13% background. */
+    --muted-foreground: 0 0% 65%;
+
+    /* Accent */
+    --accent: 0 0% 22%;
+    --accent-foreground: 231 60% 93%;
+
+    /* Destructive */
+    --destructive: 0 72% 67%;
+    --destructive-foreground: 0 0% 97%;
+
+    /* Input & Ring */
+    --input: 0 0% 63%;
+    --ring: 0 0% 15%;
+
+    /* Border */
+    --border: 0 0% 39%;
+
+    /* Base */
+    --base-50: 0 0% 13%;
+    --base-100: 0 0% 7%;
+    --base-200: 0 0% 93%;
+
+    /* Neutral scale */
+    --neutral-50: 0 0% 22%;
+    --neutral-100: 0 0% 22%;
+    --neutral-200: 0 0% 27%;
+    --neutral-300: 0 0% 63%;
+    --neutral-400: 0 0% 83%;
+    --neutral-500: 0 0% 97%;
+    --neutral-600: 0 0% 97%;
+    --neutral-700: 0 0% 97%;
+    --neutral-800: 0 0% 10%;
+    --neutral-900: 0 0% 5%;
+    --neutral-950: 0 0% 2%;
+
+    /* Danger scale */
+    --danger-50: 0 0% 22%;
+    --danger-100: 0 72% 76%;
+    --danger-200: 0 72% 67%;
+    --danger-300: 0 72% 76%;
+    --danger-400: 0 72% 67%;
+    --danger-500: 0 72% 59%;
+    --danger-600: 0 72% 51%;
+    --danger-700: 0 72% 38%;
+    --danger-800: 0 71% 26%;
+    --danger-900: 0 73% 13%;
+    --danger-950: 0 73% 6%;
+
+    /* Success scale */
+    --success-50: 0 0% 22%;
+    --success-100: 141 79% 85%;
+    --success-200: 160 60% 45%;
+    --success-300: 160 68% 52%;
+    --success-400: 160 60% 45%;
+    --success-500: 111 51% 61%;
+    --success-600: 111 40% 63%;
+    --success-700: 111 46% 57%;
+    --success-800: 160 60% 45%;
+    --success-900: 110 56% 30%;
+    --success-950: 111 35% 19%;
+
+    /* Yellow scale */
+    --yellow-50: 0 0% 22%;
+    --yellow-100: 44 85% 54%;
+    --yellow-200: 46 100% 41%;
+    --yellow-300: 46 100% 41%;
+    --yellow-400: 46 100% 41%;
+    --yellow-500: 46 49% 65%;
+    --yellow-600: 45 29% 53%;
+    --yellow-700: 45 25% 42%;
+    --yellow-800: 46 24% 31%;
+    --yellow-900: 45 22% 21%;
+    --yellow-950: 44 18% 12%;
+
+    /* Amber scale */
+    --amber-50: 0 0% 22%;
+    --amber-100: 46 97% 65%;
+    --amber-200: 43 96% 56%;
+    --amber-300: 46 97% 65%;
+    --amber-400: 43 96% 56%;
+    --amber-500: 38 92% 50%;
+    --amber-600: 32 95% 44%;
+    --amber-700: 26 90% 37%;
+    --amber-800: 23 83% 31%;
+    --amber-900: 22 78% 26%;
+    --amber-950: 21 92% 14%;
+    --amber: var(--amber-500);
+    --amber-foreground: 0 0% 97%;
+
+    /* Blue scale */
+    --blue-50: 207 90% 77%;
+    --blue-100: 208 90% 92%;
+    --blue-200: 207 79% 89%;
+    --blue-300: 205 74% 61%;
+    --blue-400: 207 77% 79%;
+    --blue-500: 203 82% 42%;
+    --blue-600: 205 74% 61%;
+    --blue-700: 204 68% 48%;
+    --blue-800: 203 82% 42%;
+    --blue-900: 202 100% 35%;
+    --blue-950: 206 100% 19%;
+
+    /* Violet scale */
+    --violet-50: 0 0% 22%;
+    --violet-100: 270 50% 65%;
+    --violet-200: 270 52% 80%;
+    --violet-300: 270 50% 72%;
+    --violet-400: 270 45% 62%;
+    --violet-500: 270 50% 58%;
+    --violet-600: 270 50% 50%;
+    --violet-700: 270 52% 43%;
+    --violet-800: 270 54% 34%;
+    --violet-900: 270 56% 22%;
+    --violet-950: 270 58% 13%;
+
+    /* Slate scale. Follows neutral's dark ramp exactly, the low stops flipping
+     from surface to ink, because slate is neutral with a hue and nothing about
+     the dark screen changes that. */
+    --slate-50: 222 14% 22%;
+    --slate-100: 222 14% 22%;
+    --slate-200: 222 14% 27%;
+    --slate-300: 222 14% 63%;
+    --slate-400: 222 16% 83%;
+    --slate-500: 222 16% 97%;
+    --slate-600: 222 16% 97%;
+    --slate-700: 222 16% 97%;
+    --slate-800: 222 18% 10%;
+    --slate-900: 222 20% 5%;
+    --slate-950: 222 22% 2%;
+
+    /* Orange scale (expanded in dark mode) */
+    --orange-50: 0 0% 22%;
+    --orange-100: 34 100% 71%;
+    --orange-200: 36 100% 79%;
+    --orange-300: 37 100% 72%;
+    --orange-400: 35 78% 62%;
+    --orange-500: 35 78% 62%;
+    --orange-600: 39 93% 45%;
+    --orange-700: 38 100% 44%;
+    --orange-800: 37 100% 41%;
+    --orange-900: 37 100% 32%;
+    --orange-950: 36 84% 17%;
+
+    /* Logo, Popover */
+    --logo: var(--neutral-700);
+    --popover: var(--neutral-50);
+    --popover-foreground: var(--neutral-700);
+
+    /* Leave-type pending overrides (direct hsl values for dark mode) */
+    --color-businessTrip-pending: hsl(46 50% 30%);
+    --color-wfh-pending: hsl(35 45% 40%);
+    --color-vacation-pending: hsl(160 35% 32%);
+    --color-paidLeave-pending: hsl(0 45% 40%);
+    --color-unpaidLeave-pending: hsl(0 0% 18%);
+    --color-sickLeave-pending: hsl(207 45% 50%);
+    --color-parentalLeave-pending: hsl(203 45% 30%);
+  }
+}

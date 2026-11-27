@@ -1,0 +1,115 @@
+{
+  "expo": {
+    "name": "Kloki Chat",
+    "slug": "kloki-chat",
+    "version": "30.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": ["kloki-chat", "konvo", "zulip"],
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kodius.klokichat",
+      "appleTeamId": "N53842DU2C",
+      "buildNumber": "120",
+      "infoPlist": {
+        "CFBundleDisplayName": "Kloki Go Chat",
+        "CFBundleName": "Kloki Go Chat",
+        "NSCameraUsageDescription": "By allowing camera access, you can take photos and send them in Kloki Chat messages.",
+        "NSPhotoLibraryUsageDescription": "Choose photos from your library and send them in Kloki Chat messages.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationQueriesSchemes": ["klokimobile"]
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundImage": "./assets/images/adaptive-icon-bg.png",
+        "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
+        "backgroundColor": "#4A3ECD"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "konvo.kodius.com",
+      "versionCode": 120
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          },
+          "ios": {
+            "enableSceneSupport": true
+          }
+        }
+      ],
+      "expo-router",
+      [
+        "expo-font",
+        {
+          "ios": {
+            "fonts": [
+              "./assets/fonts/Raleway_400Regular.ttf",
+              "./assets/fonts/Raleway_500Medium.ttf",
+              "./assets/fonts/Raleway_600SemiBold.ttf",
+              "./assets/fonts/Raleway_700Bold.ttf",
+              "./assets/fonts/Raleway_800ExtraBold.ttf"
+            ]
+          },
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Raleway",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/Raleway_400Regular.ttf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "./assets/fonts/Raleway_500Medium.ttf",
+                    "weight": 500
+                  },
+                  {
+                    "path": "./assets/fonts/Raleway_600SemiBold.ttf",
+                    "weight": 600
+                  },
+                  {
+                    "path": "./assets/fonts/Raleway_700Bold.ttf",
+                    "weight": 700
+                  },
+                  {
+                    "path": "./assets/fonts/Raleway_800ExtraBold.ttf",
+                    "weight": 800
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-wordmark.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff",
+          "dark": {
+            "backgroundColor": "#0D0D0D"
+          }
+        }
+      ],
+      "expo-localization",
+      "expo-secure-store",
+      "./plugins/with-gradle-daemon-jdk",
+      "./plugins/with-android-signing",
+      "./plugins/with-key-window-appearance"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

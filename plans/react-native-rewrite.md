@@ -1,0 +1,387 @@
+# Plan: Kloki Chat in React Native
+
+> Source PRD: prd/react-native-rewrite.md
+
+## Architectural decisions
+
+Durable decisions that apply across all phases:
+
+- **Branch**: long-lived `rn` in kloki-chat, with the Expo app at the repo root. The Flutter code is read through a git worktree of `master`. Every Flutter hotfix on `master` is checked against `rn`.
+- **Stack**: same as Kloki GO. Expo Router, TypeScript, pnpm, NativeWind with GO's tokens, React Query, openapi-fetch, Honeybadger, ESLint + Prettier, `node --test`, `.kai` conventions.
+- **App identity**: iOS `com.kodius.klokichat`, Android `konvo.kodius.com`, existing signing keys, build numbers above 120. Schemes `konvo`, `kloki-chat`, `zulip`. Sign-in link `konvo://kloki-login?realm&token[&session]`.
+- **Routes** (Expo Router):
+  - `(auth)`: sign-in, add account (guest password), organization picker.
+  - `(tabs)`: inbox, feed, channels, dms, menu.
+  - Stack screens: narrow (channel / topic / DM / mentions / starred / combined), channel topics, all channels, profile, settings, lightbox, new DM, share target.
+  - Route params carry `accountId` plus the narrow, so notifications and links can address any account.
+- **Zulip API**: types from the Kodius Zulip fork's `zerver/openapi/zulip.yaml` via openapi-typescript. Form-encoded bodies with JSON-encoded values. Basic auth with email + API key. Kloki-only endpoints are typed by hand.
+- **Kloki API**: GO's generated `schema.d.ts` approach, for profiles, switch-profile and the chat login token.
+- **Key models**:
+  - `Account` (realm URL, realm name and icon, user ID, email, API key, server version and feature level), with persistence in local storage and the API key in the secure store.
+  - `GlobalSettings` (theme, browser, first-unread anchor, mark-read-on-scroll, language, Kloki session).
+  - A per-account store built from `register` and kept current by the event queue, split into domain modules. Components subscribe through selectors.
+  - `MessageListView` per narrow.
+  - A content node tree parsed from Zulip HTML.
+- **Data flow**:
+  - Server data is never written to disk.
+  - React Query only for request/response calls, never for state the event queue owns.
+- **Push**:
+  - FCM token registered through `android_gcm_reg_id` on Android and `apns_device_token` on iOS.
+  - Android displays notifications itself with Notifee. iOS shows the server's alert payload, with no NSE.
+- **i18n**: hr + en, hand-rolled as in GO.
+- **References**: Flutter `master` (worktree) is the reference for behavior and UI logic. zulip-mobile (`github.com/zulip/zulip-mobile`, archived RN app, clone to `../zulip-mobile`) is the reference for JS-side API types (`src/api/`, Flow → TS), event reducers and their tests, and narrow/unread logic. Its message list was a WebView, so it is not a reference for list rendering or content. From both references only logic and test cases carry over: no code is copied, and none of zulip-mobile's technology (Redux, Flow, its folder structure, its libraries) is brought in. Everything is written fresh on the GO stack.
+
+---
+
+## Phase 1: App shell on the branch
+
+**User stories**: 69, 72, 73
+**Model**: Opus 5.5
+
+### What to build
+
+Create the `rn` branch with an Expo app at the root, set up the way Kloki GO is: tokens, theme provider, fonts, i18n, Honeybadger, lint and format, typecheck, helper tests, dev/prod app config with the dev icon.
+Keep the real bundle ID and package name, and register the URL schemes.
+The app launches on both platforms to an empty, themed sign-in screen in hr or en.
+Write a short doc on running it and on reading the Flutter reference through a worktree.
+
+### Acceptance criteria
+
+- [x] App builds and launches on an iOS simulator and an Android emulator with the production identifiers. On Android it installs as an update over the Flutter build (same package, same debug key).
+- [x] `typecheck`, `lint`, `format:check`, `check:tokens` and `test` all pass.
+- [ ] Light and dark theme follow the device. The UI language follows the device locale (hr / en).
+  Language: done. Dark: **open**. RN reports `dark` (iOS needed `plugins/with-key-window-appearance`), but react-native-css keeps resolving the light variables on both platforms. Likely cause: the bundle holds two copies of react-native-css (CommonJS for expo-router, ESM for our code), and the media-query state never flips. Kloki GO never hit it because it forces light.
+- [ ] A thrown test error shows up in Honeybadger from a release build.
+  **Open**: needs a Kloki Chat project in Honeybadger and its key in `.env` / `.env.production`.
+- [x] Opening `konvo://kloki-login?...` launches the app (iOS and Android).
+
+---
+
+## Phase 2: Kloki sign-in to a live account
+
+**User stories**: 1, 2, 6, 8, 70
+**Model**: Fable 5.2
+
+### What to build
+
+This is the end-to-end tracer.
+"Sign in through Kloki" opens the Kloki web auth. The `konvo://kloki-login` redirect, or Kloki GO's link, is handled by posting the JWT to the realm's JWT login.
+The realm is checked against the Kloki allow-list. The account is stored, and the app registers an event queue.
+A placeholder home shows the realm name, my name, and a live connection state.
+Generate the Zulip API types and build the API client with its serializer, auth and error handling.
+
+### Acceptance criteria
+
+- [ ] Signing in from the app's button, and from Kloki GO's "Open chat", both land on the placeholder home, signed in.
+- [ ] Non-Kloki realms in the link are rejected with an error.
+- [ ] The account survives an app restart, and the API key is in the secure store.
+- [ ] The event queue polls, retries with backoff, and re-registers after queue expiry; a debug view shows the events.
+- [ ] The sign-in screen tells upgraders why they need to sign in again.
+
+---
+
+## Phase 3: DM list and a DM conversation
+
+**User stories**: 15, 19, 22, 25, 26, 40, 41
+**Model**: Opus 5.5
+
+### What to build
+
+The first chat slice, with plain paragraphs only:
+
+- The DMs tab lists recent conversations, updated live.
+- Opening one shows its message list, with history fetched on scroll-up, sender and date headers, and new messages arriving live.
+- The compose box sends with local echo. A failed send stays visible with a retry option.
+
+This phase builds the per-account store modules (users, messages, recent DMs) and the narrow-based message list view.
+
+### Acceptance criteria
+
+- [ ] Recent DMs update live when a message arrives from any client.
+- [ ] Scrolling up loads older messages without the list jumping.
+- [ ] A sent message appears immediately and becomes the server copy without a flicker.
+- [ ] A send that fails offline can be retried.
+- [ ] Helper tests cover the store's handling of the message and DM events.
+
+---
+
+## Phase 3b: Spike — message list at scale
+
+**User stories**: 19, 20, 21 (risk check, no new user-facing scope)
+**Model**: Fable 5.2
+
+### What to build
+
+A time-boxed spike (about a week) on the riskiest part, before building breadth:
+a narrow with 500+ real messages, rendered with a first cut of the content parser (paragraphs, inline formatting, mentions, emoji, code blocks, images),
+opening at the first unread, loading older and newer messages at both ends, and marking messages read as they scroll past.
+Compare list implementations (FlashList vs. FlatList, inverted vs. not) and pick one.
+Ends with a go / no-go note in the plan.
+
+### Acceptance criteria
+
+- [ ] On a low-end Android phone, scrolling through 500+ mixed messages holds ~60 fps without blank cells.
+- [ ] Opening at the first unread lands on it without a visible jump, and loading older messages keeps the scroll position.
+- [ ] Mark-as-read fires for exactly the messages that were on screen.
+- [ ] Decision recorded: list library, anchoring approach, and whether native content rendering stays the plan. If it's a no-go, stop and rethink before Phase 4.
+
+---
+
+## Phase 4: Channels and topics
+
+**User stories**: 12, 13, 14, 42
+**Model**: Opus 5.5
+
+### What to build
+
+- The Channels tab lists subscriptions with unread counts and colors.
+- A channel's topic list leads to a topic narrow and the channel narrow.
+- An all-channels page subscribes and unsubscribes.
+- Compose in a channel has a topic field.
+
+### Acceptance criteria
+
+- [ ] Subscriptions, topics and counts update live from events.
+- [ ] Sending in a channel narrow asks for a topic. Sending in a topic narrow goes to that topic.
+- [ ] Subscribing or unsubscribing from the all-channels page updates the Channels tab.
+
+---
+
+## Phase 5: Unreads, inbox and the other narrows
+
+**User stories**: 9, 10, 11, 18, 20, 21, 53
+**Model**: Opus 5.5
+
+### What to build
+
+- The unreads model is built from register and kept current by events.
+- The Inbox tab groups unread DMs and channel topics.
+- The Feed tab shows the combined feed, plus mentions and starred narrows.
+- The message list opens at the first unread or the newest, per setting, and marks messages read as they scroll past, unless that is turned off.
+- Bulk mark-as-read works for a topic, a channel, or everything.
+- The tab bar is complete, in GO style, with Menu as a placeholder.
+
+### Acceptance criteria
+
+- [ ] Unread counts match the web client on the same account.
+- [ ] Reading on another device clears unreads here, live.
+- [ ] The first-unread anchor lands on the right message in a long topic.
+- [ ] Mark-as-read on scroll can be turned off.
+
+---
+
+## Phase 6: Rich content I (text formatting)
+
+**User stories**: 27, 28, 30, 31, 32, 33, 34, 38, 39
+**Model**: Fable 5.2
+
+### What to build
+
+- An HTML-to-node-tree parser covering the Flutter app's block and inline node kinds.
+- Native renderers for the text-side nodes: paragraphs, headings, lists, quotes, rules, strong/em/del, inline code, code blocks with Pygments spans, mentions (self-mention highlighted), Unicode and custom emoji, spoilers, tables, global times, and links.
+- Link handling: internal narrow links open in the app, Kloki web links go to Kloki GO, other links open per the browser setting.
+- Unknown nodes render as a visible fallback.
+
+### Acceptance criteria
+
+- [ ] Parser tests use HTML fixtures taken from the Flutter app's content test cases.
+- [ ] A test message using each construct renders correctly in light and dark.
+- [ ] A link to a narrow opens that narrow. A kloki.app link opens Kloki GO, or the store if GO isn't installed.
+- [ ] A list of a few hundred formatted messages scrolls without dropped frames on a mid-range Android phone.
+
+---
+
+## Phase 7: Rich content II (media)
+
+**User stories**: 35, 36
+**Model**: Opus 5.5
+
+### What to build
+
+- Image previews and preview lists, inline images, inline and embedded video, and website previews.
+- Authenticated loading of realm-hosted media.
+- A full-screen lightbox with pinch zoom for images and playback for video.
+
+### Acceptance criteria
+
+- [ ] Images uploaded to the realm load with auth. Thumbnails are used where the server provides them.
+- [ ] The lightbox opens from the tapped image, zooms, and closes with a swipe.
+- [ ] Video plays in the lightbox.
+
+---
+
+## Phase 8: Math (KaTeX)
+
+**User stories**: 29
+**Model**: Fable 5.2
+
+### What to build
+
+Native layout of KaTeX HTML for inline and block math, as the Flutter app does: struts, vlists, negative margins, and KaTeX fonts.
+Unsupported constructs fall back to the TeX source.
+
+### Acceptance criteria
+
+- [ ] The KaTeX fixtures from the Flutter tests render visually close to the web.
+- [ ] Unsupported math shows its source, not a blank or a crash.
+
+---
+
+## Phase 9: Composing beyond plain text
+
+**User stories**: 24, 43, 44, 45, 46, 47
+**Model**: Opus 5.5
+
+### What to build
+
+- Autocomplete for @-users, groups and wildcards, :emoji:, and #channels and topics, ranked as in Flutter.
+- Attachments from files, the photo library and the camera, with upload progress.
+- Edit-message mode.
+- A saved-snippets picker.
+- Typing notifications, both sent and shown.
+
+### Acceptance criteria
+
+- [ ] Each autocomplete type inserts correct Zulip markdown.
+- [ ] Uploading a large photo shows progress, and the message links the file.
+- [ ] Editing a message updates it in place for everyone.
+- [ ] Typing shows on the other device within a second and stops after the timeout.
+
+---
+
+## Phase 10: Message, topic and channel actions
+
+**User stories**: 23, 37, 48, 49, 50, 51, 52
+**Model**: Opus 5.5
+
+### What to build
+
+- A message action sheet in GO's bottom-sheet style: react (with an emoji picker), star, copy, quote, share, edit, read receipts, and report.
+- Topic actions: resolve/unresolve, move, mute/unmute, mark read.
+- Channel actions: mute, mark read.
+- Live handling of edits, deletions, moves and reactions from other clients.
+- Polls: render, vote, and add options.
+
+### Acceptance criteria
+
+- [ ] Every action makes the right API call, and its effect shows live on another client.
+- [ ] Moving a topic updates open message lists and unreads correctly.
+- [ ] A poll vote from the web updates the poll here, live.
+
+---
+
+## Phase 11: People
+
+**User stories**: 16, 54, 55, 56
+**Model**: Opus 5.5
+
+### What to build
+
+- Profile screens with custom profile fields and local time.
+- Presence dots.
+- A set-status screen for text and emoji.
+- A new-DM sheet that picks one or more people.
+
+### Acceptance criteria
+
+- [ ] Presence and status changes made on the web show here, live.
+- [ ] A new group DM opens the right narrow and sends.
+
+---
+
+## Phase 12: Push notifications
+
+**User stories**: 57, 58, 59, 60, 61
+**Model**: Opus 5.5
+
+### What to build
+
+- The FCM token is registered per account on sign-in and unregistered on logout.
+- Android: Notifee messaging-style notifications per conversation, with the avatar, the Kloki color and the channel setup, and removal when a conversation is read.
+- iOS: the server's alert payload, shown as is.
+- Tapping a notification on either platform opens the right account and narrow, from a cold start too.
+
+### Acceptance criteria
+
+- [ ] A DM sent from the web to a production account shows on both platforms.
+- [ ] On Android, several messages in one topic group into one notification. Reading the topic on the web clears it.
+- [ ] A tap opens the conversation from a killed app, on both platforms.
+- [ ] After logout, the account gets no more notifications.
+
+---
+
+## Phase 13: Organizations and accounts
+
+**User stories**: 3, 4, 5, 7, 17
+**Model**: Opus 5.5
+
+### What to build
+
+- The organization picker through the Kloki API (profiles, then switch-profile, then login token), reusing an existing account or adding a new one.
+- An account switcher.
+- Logout, which clears the Kloki session when the last account goes.
+- Guest email/password sign-in, limited to Kloki realms.
+- The Menu tab: Organizations, Settings, and "Open Kloki GO" with a store fallback.
+
+### Acceptance criteria
+
+- [ ] A user in two companies can add both and switch between them, and each keeps its own event queue.
+- [ ] Guest sign-in works on a `*.chat.kloki.app` realm and is refused elsewhere.
+- [ ] "Open Kloki GO" opens GO, or its store page when GO isn't installed.
+
+---
+
+## Phase 14: Settings
+
+**User stories**: 62, 63, 64, 65, 66, 67
+**Model**: Opus 5.5
+
+### What to build
+
+- A settings screen: theme, in-app browser, first-unread anchor, mark-read-on-scroll, language, push token (tap to copy), app version and licenses.
+- Server-side settings with local echo, where the Flutter app has them.
+
+### Acceptance criteria
+
+- [ ] Each setting persists across restarts and changes behavior right away.
+- [ ] Server-side settings roll back with an error if the request fails.
+
+---
+
+## Phase 15: Sharing into chat
+
+**User stories**: 68
+**Model**: Opus 5.5
+
+### What to build
+
+- Receiving shared text, links, images and files from other apps on Android and iOS.
+- Choosing the account and conversation, then sending with the upload.
+
+### Acceptance criteria
+
+- [ ] Sharing a photo from the gallery into a topic sends it with the photo attached, on both platforms.
+- [ ] With several accounts, the user picks the account first.
+
+---
+
+## Phase 16: Parity check and store cutover
+
+**User stories**: 71, 73
+**Model**: Opus 5.5
+
+### What to build
+
+- A parity pass against the Flutter app, screen by screen, with gaps fixed or explicitly waived.
+- Deploy tooling (fastlane lanes, the deploy script, release notes) carried over from GO and the current chat app.
+- Signing with the existing keys, and a version above the Flutter build.
+- A TestFlight and Play internal round, then a staged rollout.
+- After the rollout, `rn` becomes the default branch and Flutter `master` is archived.
+
+### Acceptance criteria
+
+- [ ] The parity checklist is complete, and any waived item is approved.
+- [ ] The build installs as an update over the Flutter app on both platforms, the user lands on sign-in, and sign-in works.
+- [ ] Deploy runs end to end: build, then submit with release notes.
+- [ ] Honeybadger shows no new crash class during the staged rollout before going to 100%.
+- [ ] The default branch is switched and the docs describe the RN app.
