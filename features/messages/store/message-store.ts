@@ -6,6 +6,7 @@ import {
   type GetMessagesResult,
 } from "./message-list-view.ts";
 import type { Outbox } from "./outbox.ts";
+import { ReadMarker } from "./read-marker.ts";
 
 export type MessagesApi = {
   getMessages: (args: GetMessagesArgs) => Promise<GetMessagesResult>;
@@ -15,6 +16,7 @@ export type MessagesApi = {
     queueId: string;
     localId: string;
   }) => Promise<void>;
+  markMessagesRead: (messageIds: number[]) => Promise<void>;
 };
 
 /**
@@ -25,6 +27,8 @@ export type MessagesApi = {
  */
 export class MessageStore {
   readonly outbox: Outbox;
+  /** Reports of messages seen go here; see `ReadMarker`. */
+  readonly readMarker: ReadMarker;
   private readonly api: MessagesApi;
   private readonly selfUserId: number;
   private readonly queueId: string;
@@ -40,6 +44,7 @@ export class MessageStore {
     this.outbox = init.outbox;
     this.selfUserId = init.selfUserId;
     this.queueId = init.queueId;
+    this.readMarker = new ReadMarker((ids) => this.api.markMessagesRead(ids));
   }
 
   openView(narrow: Narrow): MessageListView {
@@ -61,6 +66,22 @@ export class MessageStore {
   dispose(): void {
     for (const view of this.views) view.dispose();
     this.views.clear();
+    this.readMarker.dispose();
+  }
+
+  /** https://zulip.com/api/get-events#update_message_flags-add */
+  handleUpdateMessageFlagsEvent(event: ZulipEvent): void {
+    if (typeof event.flag !== "string") return;
+    if (event.op !== "add" && event.op !== "remove") return;
+    const update = {
+      flag: event.flag,
+      op: event.op as "add" | "remove",
+      messageIds: Array.isArray(event.messages)
+        ? (event.messages as number[])
+        : [],
+      all: event.all === true,
+    };
+    for (const view of this.views) view.handleFlagsUpdate(update);
   }
 
   /** https://zulip.com/api/get-events#message */

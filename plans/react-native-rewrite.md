@@ -28,6 +28,7 @@ Durable decisions that apply across all phases:
 - **Push**:
   - FCM token registered through `android_gcm_reg_id` on Android and `apns_device_token` on iOS.
   - Android displays notifications itself with Notifee. iOS shows the server's alert payload, with no NSE.
+- **Native first** (asked for on 2026-11-27): as many native elements as possible. The native stack header with its back button and swipe-back, native tabs, sheets, context menus, alerts, pickers and search bars; a custom component only where the native one can't do the job. Applies to every phase, and to the screens already built (the conversation screen's hand-drawn header is to be replaced by the native one).
 - **i18n**: hr + en, hand-rolled as in GO.
 - **References**: Flutter `master` (worktree) is the reference for behavior and UI logic. zulip-mobile (`github.com/zulip/zulip-mobile`, archived RN app, clone to `../zulip-mobile`) is the reference for JS-side API types (`src/api/`, Flow → TS), event reducers and their tests, and narrow/unread logic. Its message list was a WebView, so it is not a reference for list rendering or content. From both references only logic and test cases carry over: no code is copied, and none of zulip-mobile's technology (Redux, Flow, its folder structure, its libraries) is brought in. Everything is written fresh on the GO stack.
 
@@ -140,9 +141,31 @@ Ends with a go / no-go note in the plan.
 ### Acceptance criteria
 
 - [ ] On a low-end Android phone, scrolling through 500+ mixed messages holds ~60 fps without blank cells.
-- [ ] Opening at the first unread lands on it without a visible jump, and loading older messages keeps the scroll position.
-- [ ] Mark-as-read fires for exactly the messages that were on screen.
-- [ ] Decision recorded: list library, anchoring approach, and whether native content rendering stays the plan. If it's a no-go, stop and rethink before Phase 4.
+  **Not measured.** The Android emulator on the dev Mac stalled under load every time, release build included, and there was no phone attached. What was seen: on the iOS simulator, in a *development* build, the on-screen meter (`EXPO_PUBLIC_PERF_HUD=1`) read 59–60 fps on the JS thread, 0–1 frames dropped per two seconds, in the screenshots taken while and after flinging through 600 mixed messages. That is a handful of samples, not a recording. A release build on a real low-end Android is the one check still owed; do it before Phase 6 leans on the renderer.
+- [x] Opening at the first unread lands on it without a visible jump, and loading older messages keeps the scroll position. (iOS, Legend List: the three opens tried all landed on the marker, and two prepends of 100 messages measured 0.0 and 0.3 pt of movement. A third run did not finish.)
+- [x] Mark-as-read fires for the messages that were on screen. (iOS, checked against the server: the four on screen became read, the fifth did not.) Changed on purpose from "exactly": a message seen also marks every loaded one above it, because marking only what settled left 47 unread behind a fast fling to the end.
+- [x] Decision recorded, below.
+
+### Outcome: go, with Legend List
+
+**Native content rendering stays the plan.** The parser and renderer written for the spike draw paragraphs, inline formatting, links, mentions, emoji, code blocks with highlighting, quotes, lists, headings, tables and image previews natively, and scroll smoothly in the conditions that could be tested.
+
+**The list is Legend List (`@legendapp/list`), not FlashList.** Oldest at the top, not inverted.
+- FlashList v2 did not keep the scroll position when older messages were prepended near the screen: the content moved by 27 to 177 pt in most runs. The cause is in the library: after a data change it ignores scroll events for 100 ms, and a second correction in that window is computed from a stale offset, so it starts tracking the wrong row. A patch for that one spot was tried and was not enough.
+- Legend List, same test, same rows: 0.0–0.3 pt. It is pure JS (no native module), opens at an index, fetches at both ends, and pins to the end for new messages.
+- The inverted `FlatList` of Phase 3 was not a candidate: it cannot open in the middle of a list of rows of unknown height.
+
+**Rules the list depends on** (in `buildListItems` and `message-list.tsx`):
+- A row never changes because older messages arrived. No date row above the first loaded message until it is known to be the conversation's first; the message that was first when a batch came in keeps showing its sender.
+- The header above the messages has a fixed height, spinner or not.
+- Content is drawn with plain style objects from one theme per screen, not class names, and parsed once per message (`content-cache.ts`).
+
+**How it was measured**, to repeat it: `scripts/dev/seed-messages.mjs` fills the dev test account's DM-with-self (600 varied messages, the last 150 unread; `reset-unread` and `unread` modes restore and report the unread state). The position test slowed the fetch of older messages down, took a screenshot before and after the batch landed, and compared them row by row.
+
+**Left for later**
+- The low-end Android measurement, above.
+- Once, during the tests, the app showed the sign-in screen while its account was still in storage; a relaunch showed it signed in. Not reproduced. Watch for it.
+- Uploaded images are fetched with the account's `Authorization` header; the server's temporary-URL route would be cleaner (Phase 7).
 
 ---
 

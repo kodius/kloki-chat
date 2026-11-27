@@ -16,7 +16,11 @@ import { Outbox } from "@/features/messages/store/outbox";
 import { Notifier } from "@/lib/store/notifier";
 import { createZulipApi } from "@/lib/zulip/api-client";
 import { getEvents, registerQueue } from "@/lib/zulip/routes/events";
-import { getMessages, sendDirectMessage } from "@/lib/zulip/routes/messages";
+import {
+  getMessages,
+  markMessagesRead,
+  sendDirectMessage,
+} from "@/lib/zulip/routes/messages";
 
 type NewAccount = Omit<Account, "id"> & { apiKey: string };
 
@@ -156,7 +160,9 @@ class GlobalStore extends Notifier {
                 queueId: args.queueId,
                 localId: args.localId,
               }),
+            markMessagesRead: (ids) => markMessagesRead(api, ids),
           },
+          authHeaders: { Authorization: api.authorization ?? "" },
         });
       },
       reportError: (error, context) =>

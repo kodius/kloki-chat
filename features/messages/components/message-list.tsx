@@ -1,0 +1,181 @@
+import { LegendList, type ViewToken } from "@legendapp/list/react-native";
+import { useCallback, useMemo, useRef } from "react";
+import { ActivityIndicator, Platform, View } from "react-native";
+
+import { _Text } from "@/components/ui/text";
+import type { PerAccountStore } from "@/features/account-store/store/per-account-store";
+import {
+  ContentThemeContext,
+  useBuildContentTheme,
+} from "@/features/content/components/content-theme";
+import type { ContentContext } from "@/features/content/components/message-content";
+import { DateRow } from "@/features/messages/components/date-row";
+import { MessageRow } from "@/features/messages/components/message-row";
+import { UnreadMarkerRow } from "@/features/messages/components/unread-marker-row";
+import {
+  buildListItems,
+  type ListItem,
+} from "@/features/messages/helpers/list-items";
+import { unreadThrough } from "@/features/messages/helpers/unread-through";
+import type { MessageListView } from "@/features/messages/store/message-list-view";
+import type { OutboxMessage } from "@/features/messages/store/outbox";
+import { useThemeColor } from "@/hooks/use-theme-color";
+import { useMessages } from "@/lib/i18n/use-messages";
+
+type Props = {
+  store: PerAccountStore;
+  view: MessageListView;
+  outbox: OutboxMessage[];
+};
+
+/** A message counts as seen once at least half of it is on screen. */
+const VIEWABILITY = { itemVisiblePercentThreshold: 50, minimumViewTime: 100 };
+
+/**
+ * The messages of one narrow, oldest at the top.
+ *
+ * Opens at the first unread message, or at the bottom when all is read;
+ * fetches more at either end as the scroll nears it, keeping what is on
+ * screen where it is; and reports the unread messages that scroll into view,
+ * to be marked as read.
+ */
+export const MessageList = ({ store, view, outbox }: Props) => {
+  const m = useMessages();
+  const spinner = useThemeColor("--muted-foreground");
+  const theme = useBuildContentTheme(Platform.OS === "android");
+
+  const firstUnreadId = view.initialAnchorMessageId;
+  const items = useMemo(
+    () =>
+      buildListItems(
+        view.messages,
+        view.haveNewest ? outbox : [],
+        store.selfUserId,
+        {
+          firstUnreadMessageId: firstUnreadId,
+          haveOldest: view.haveOldest,
+          runStartIds: view.runStartIds,
+        },
+      ),
+    [
+      view.messages,
+      view.haveNewest,
+      view.haveOldest,
+      view.runStartIds,
+      outbox,
+      store.selfUserId,
+      firstUnreadId,
+    ],
+  );
+
+  // Where to open: at the marker above the first unread, when there is one.
+  // Fixed at the first render with data; later changes must not move the list.
+  const initialIndex = useRef<number | null | undefined>(undefined);
+  if (initialIndex.current === undefined && items.length > 0) {
+    const marker = items.findIndex((item) => item.kind === "unreadMarker");
+    initialIndex.current = marker >= 0 ? marker : null;
+  }
+
+  const contentContext = useMemo<ContentContext>(
+    () => ({
+      realmUrl: store.realmUrl,
+      imageHeaders: store.authHeaders,
+      resolveUrl: (url) => {
+        try {
+          return new URL(url, `${store.realmUrl}/`).toString();
+        } catch {
+          return url;
+        }
+      },
+    }),
+    [store.realmUrl, store.authHeaders],
+  );
+
+  const handleRetry = useCallback(
+    (localId: string) => void store.messages.retry(localId),
+    [store],
+  );
+
+  // Read through a ref: the callback must keep its identity, or the list
+  // would be told its viewability handler changed on every new message.
+  const messagesRef = useRef(view.messages);
+  messagesRef.current = view.messages;
+
+  const handleViewable = useCallback(
+    ({ changed }: { changed: ViewToken<ListItem>[] }) => {
+      let lowestSeen = -1;
+      for (const token of changed) {
+        if (token.isViewable && token.item.kind === "message") {
+          lowestSeen = Math.max(lowestSeen, token.item.message.id);
+        }
+      }
+      if (lowestSeen < 0) return;
+      store.messages.readMarker.seen(
+        unreadThrough(messagesRef.current, lowestSeen),
+      );
+    },
+    [store],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: ListItem }) => {
+      switch (item.kind) {
+        case "date":
+          return <DateRow timestamp={item.timestamp} />;
+        case "unreadMarker":
+          return <UnreadMarkerRow />;
+        default:
+          return (
+            <MessageRow
+              item={item}
+              onRetry={handleRetry}
+              contentContext={contentContext}
+            />
+          );
+      }
+    },
+    [handleRetry, contentContext],
+  );
+
+  return (
+    <ContentThemeContext.Provider value={theme}>
+      <LegendList
+        data={items}
+        renderItem={renderItem}
+        keyExtractor={(item) => item.key}
+        getItemType={(item) => item.kind}
+        recycleItems
+        estimatedItemSize={90}
+        initialScrollIndex={initialIndex.current ?? undefined}
+        initialScrollAtEnd={initialIndex.current === null}
+        maintainVisibleContentPosition
+        maintainScrollAtEnd
+        maintainScrollAtEndThreshold={0.2}
+        alignItemsAtEnd
+        onStartReached={() => void view.fetchOlder()}
+        onStartReachedThreshold={1.5}
+        onEndReached={() => void view.fetchNewer()}
+        onEndReachedThreshold={1.5}
+        onViewableItemsChanged={handleViewable}
+        viewabilityConfig={VIEWABILITY}
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingVertical: 12 }}
+        // A fixed height, spinner or not: a header that came and went would
+        // push the messages down and back up around every fetch.
+        ListHeaderComponent={
+          <View style={{ height: 44, justifyContent: "center" }}>
+            {view.status === "fetchingOlder" ? (
+              <ActivityIndicator color={spinner} />
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          <_Text variant="muted" className="px-screen py-8 text-center">
+            {m.conversation.empty}
+          </_Text>
+        }
+      />
+    </ContentThemeContext.Provider>
+  );
+};

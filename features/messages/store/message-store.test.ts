@@ -20,9 +20,11 @@ const setup = (send: MessagesApi["sendMessage"]) => {
     api: {
       getMessages: async () => ({
         messages: [],
+        anchor: 0,
         foundOldest: true,
         foundNewest: true,
       }),
+      markMessagesRead: async () => {},
       sendMessage: (args) => {
         sent.push(args);
         return send(args);

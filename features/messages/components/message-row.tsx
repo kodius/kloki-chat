@@ -1,9 +1,14 @@
+import { memo } from "react";
 import { Pressable, View } from "react-native";
 
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import { formatTime } from "@/features/messages/helpers/format-time";
-import { htmlToText } from "@/features/messages/helpers/html-to-text";
+import {
+  MessageContent,
+  type ContentContext,
+} from "@/features/content/components/message-content";
+import { parsedContent } from "@/features/content/model/content-cache";
 import type { ListItem } from "@/features/messages/helpers/list-items";
 import { UserAvatar } from "@/features/users/components/user-avatar";
 import { cn } from "@/lib/cn";
@@ -16,13 +21,14 @@ const GUTTER = 12;
 type Props = {
   item: Extract<ListItem, { kind: "message" | "outbox" }>;
   onRetry: (localId: string) => void;
+  contentContext: ContentContext;
 };
 
 /**
  * One message. The first of a run shows the sender's avatar, name and time;
  * the rest line up under the text.
  */
-export const MessageRow = (props: Props) => {
+export const MessageRow = memo(function MessageRow(props: Props) {
   const m = useMessages();
   const { locale } = useLocale();
   const store = usePerAccountStore();
@@ -38,10 +44,6 @@ export const MessageRow = (props: Props) => {
     item.kind === "message"
       ? item.message.timestamp * 1000
       : item.outbox.createdAt;
-  const text =
-    item.kind === "message"
-      ? htmlToText(item.message.content)
-      : item.outbox.content;
   const state = item.kind === "outbox" ? item.outbox.state : null;
 
   const body = (
@@ -67,13 +69,19 @@ export const MessageRow = (props: Props) => {
             <_Text variant="caption">{formatTime(timeMs, locale)}</_Text>
           </View>
         ) : null}
-        <_Text
-          variant="body"
-          className={cn(state === "sending" && "opacity-60")}
-          selectable
-        >
-          {text}
-        </_Text>
+        {item.kind === "message" ? (
+          <MessageContent
+            nodes={parsedContent(item.message.id, item.message.content)}
+            context={props.contentContext}
+          />
+        ) : (
+          <_Text
+            variant="body"
+            className={cn(state === "sending" && "opacity-60")}
+          >
+            {item.outbox.content}
+          </_Text>
+        )}
         {state === "sending" ? (
           <_Text variant="caption">{m.conversation.sending}</_Text>
         ) : null}
@@ -95,4 +103,4 @@ export const MessageRow = (props: Props) => {
     );
   }
   return body;
-};
+});

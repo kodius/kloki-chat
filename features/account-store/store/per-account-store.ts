@@ -12,6 +12,7 @@ import { UserStore } from "../../users/store/user-store.ts";
 const OFFLINE_API: MessagesApi = {
   getMessages: () => Promise.reject(new Error("offline")),
   sendMessage: () => Promise.reject(new Error("offline")),
+  markMessagesRead: () => Promise.reject(new Error("offline")),
 };
 
 /** How many events the debug log keeps. */
@@ -48,6 +49,8 @@ export class PerAccountStore extends Notifier {
    * own figure: its heartbeat interval plus a margin.
    */
   readonly longpollTimeoutMs: number;
+  /** For fetching the realm's own files (uploads, avatars) outside the API. */
+  readonly authHeaders: Record<string, string>;
 
   realmName: string;
   realmIconUrl: string;
@@ -68,6 +71,7 @@ export class PerAccountStore extends Notifier {
     snapshot: InitialSnapshot;
     messagesApi?: MessagesApi;
     outbox?: Outbox;
+    authHeaders?: Record<string, string>;
   }) {
     super();
     const { snapshot } = init;
@@ -84,6 +88,7 @@ export class PerAccountStore extends Notifier {
     this.realmIconUrl = snapshot.realm_icon_url;
     this.selfFullName = snapshot.full_name;
     this.selfEmail = snapshot.email;
+    this.authHeaders = init.authHeaders ?? {};
 
     this.users = new UserStore(snapshot);
     this.recentDms = new RecentDmConversations(
@@ -123,6 +128,9 @@ export class PerAccountStore extends Notifier {
         if (message) this.recentDms.handleMessage(message);
         break;
       }
+      case "update_message_flags":
+        this.messages.handleUpdateMessageFlagsEvent(event);
+        break;
     }
 
     this.lastEventId = event.id;

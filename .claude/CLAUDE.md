@@ -50,6 +50,15 @@ restart it with `npx expo start --clear` before debugging the code.
 - **The server** is the Kodius Zulip fork in `../zulip` (read-only).
   Zulip API types come from its `zerver/openapi/zulip.yaml`.
 
+## Native first
+
+Use the platform's own element wherever one exists, before building one:
+the native stack header with its back button and swipe-back (never a hand-drawn header),
+native tabs, native sheets and form sheets, native context menus and action sheets,
+native alerts, pickers, switches, search bars, large titles, pull-to-refresh, haptics.
+A custom component needs a reason the native one can't meet.
+iOS is the reference for how it should feel; Android gets its own native equivalent, not an iOS imitation.
+
 ## Conventions
 
 - Feature code in `features/<name>/`, routes in `app/` stay thin.
@@ -89,6 +98,13 @@ restart it with `npx expo start --clear` before debugging the code.
 - **Message lists**: a screen opens a `MessageListView` for its narrow
   (`useMessageListView`) and the store hands it every message event.
   Sent messages wait in the account's `Outbox`, which outlives its stores.
+  The list itself is Legend List, oldest at the top (not inverted, not FlashList:
+  see the plan, Phase 3b). **A row must never change because older messages arrived**,
+  or the list loses its place; `buildListItems` documents how that is kept.
+- **Message content** (`features/content/`): the server's HTML is parsed into a node tree
+  (`parse-content.ts`, cached per message) and drawn natively (`message-content.tsx`)
+  with plain style objects from `ContentTheme`, not class names.
+  An unknown element becomes an `unimplemented` node that shows its text.
 - **Routes**: an account's screens live under `app/account/[accountId]/`,
   whose layout provides the store (`usePerAccountStore`).
 
@@ -102,6 +118,7 @@ The test goes next to the file as `*.test.ts`.
 A fake server for the event queue is in `update-machine.test.ts`.
 Example server data (users, snapshot, messages) is in `lib/test/example-data.ts`;
 add builders there rather than writing objects out in tests.
+`scripts/dev/seed-messages.mjs` fills a dev account with a long, varied conversation.
 
 ## App identity
 

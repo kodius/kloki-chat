@@ -34,6 +34,7 @@ export const hr: Messages = {
     send: "Pošalji",
     sending: "Šaljem…",
     failed: "Nije poslano. Dodirni za ponovni pokušaj.",
+    unreadMarker: "Nove poruke",
     today: "Danas",
     yesterday: "Jučer",
   },

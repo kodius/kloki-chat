@@ -31,6 +31,8 @@ type RequestOptions = {
  */
 export type ZulipApi = {
   realmUrl: string;
+  /** The `Authorization` header's value; null without an account. */
+  authorization: string | null;
   client: Client<paths>;
   /**
    * Runs one request and returns the JSON object of a successful response.
@@ -50,12 +52,13 @@ export const createZulipApi = (init: {
   realmUrl: string;
   auth?: ZulipAuth;
 }): ZulipApi => {
+  const authorization = init.auth ? basicAuth(init.auth) : null;
   const client = createClient<paths>({
     baseUrl: `${init.realmUrl}/api/v1`,
     headers: {
       "User-Agent": USER_AGENT,
       "Content-Type": "application/x-www-form-urlencoded",
-      ...(init.auth ? { Authorization: basicAuth(init.auth) } : {}),
+      ...(authorization ? { Authorization: authorization } : {}),
     },
     // The API authenticates each request by its header. A session cookie left
     // by a sign-in would only add a second, conflicting identity.
@@ -116,5 +119,5 @@ export const createZulipApi = (init: {
     return body;
   };
 
-  return { realmUrl: init.realmUrl, client, request };
+  return { realmUrl: init.realmUrl, authorization, client, request };
 };

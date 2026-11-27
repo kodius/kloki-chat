@@ -35,25 +35,59 @@ const setup = (responses: (GetMessagesResult | Error)[]) => {
   return { view, requests };
 };
 
+/** Past every message: what the server answers when nothing is unread. */
+const FAR = 10_000_000_000_000_000;
+
 const ids = (messages: Message[]) => messages.map((message) => message.id);
 
 describe("fetchInitial", () => {
-  test("fetch the newest batch of the narrow", async () => {
+  test("open at the first unread message", async () => {
+    const read = [dmMessage(otherUser, [selfUser], { flags: ["read"] })];
+    const unread = [
+      dmMessage(otherUser, [selfUser]),
+      dmMessage(otherUser, [selfUser]),
+    ];
+    const { view } = setup([
+      {
+        messages: [...read, ...unread],
+        anchor: unread[0].id,
+        foundOldest: true,
+        foundNewest: true,
+      },
+    ]);
+    await view.fetchInitial();
+    assert.equal(view.initialAnchorMessageId, unread[0].id);
+  });
+
+  test("no anchor when everything is read", async () => {
+    const { view } = setup([
+      {
+        messages: [dmMessage(otherUser, [selfUser], { flags: ["read"] })],
+        anchor: FAR,
+        foundOldest: true,
+        foundNewest: true,
+      },
+    ]);
+    await view.fetchInitial();
+    assert.equal(view.initialAnchorMessageId, null);
+  });
+
+  test("fetch around the first unread of the narrow", async () => {
     const messages = [
       dmMessage(otherUser, [selfUser]),
       dmMessage(selfUser, [otherUser]),
     ];
     const { view, requests } = setup([
-      { messages, foundOldest: true, foundNewest: true },
+      { messages, anchor: FAR, foundOldest: true, foundNewest: true },
     ]);
     await view.fetchInitial();
     assert.deepEqual(requests, [
       {
         narrow,
-        anchor: "newest",
+        anchor: "first_unread",
         includeAnchor: true,
         numBefore: FETCH_BATCH_SIZE,
-        numAfter: 0,
+        numAfter: FETCH_BATCH_SIZE,
       },
     ]);
     assert.deepEqual(ids(view.messages), ids(messages));
@@ -65,7 +99,7 @@ describe("fetchInitial", () => {
   test("failed, and retry from scratch", async () => {
     const { view, requests } = setup([
       new Error("offline"),
-      { messages: [], foundOldest: true, foundNewest: true },
+      { messages: [], anchor: FAR, foundOldest: true, foundNewest: true },
     ]);
     await view.fetchInitial();
     assert.equal(view.status, "failed");
@@ -83,8 +117,8 @@ describe("fetchOlder", () => {
       dmMessage(selfUser, [otherUser]),
     ];
     const { view, requests } = setup([
-      { messages: newer, foundOldest: false, foundNewest: true },
-      { messages: older, foundOldest: true, foundNewest: false },
+      { messages: newer, anchor: FAR, foundOldest: false, foundNewest: true },
+      { messages: older, anchor: FAR, foundOldest: true, foundNewest: false },
     ]);
     await view.fetchInitial();
     await view.fetchOlder();
@@ -103,6 +137,7 @@ describe("fetchOlder", () => {
     const { view, requests } = setup([
       {
         messages: [dmMessage(otherUser, [selfUser])],
+        anchor: FAR,
         foundOldest: true,
         foundNewest: true,
       },
@@ -116,6 +151,7 @@ describe("fetchOlder", () => {
     const { view, requests } = setup([
       {
         messages: [dmMessage(otherUser, [selfUser])],
+        anchor: FAR,
         foundOldest: false,
         foundNewest: true,
       },
@@ -131,6 +167,7 @@ describe("fetchOlder", () => {
     const { view } = setup([
       {
         messages: [dmMessage(otherUser, [selfUser])],
+        anchor: FAR,
         foundOldest: false,
         foundNewest: true,
       },
@@ -144,10 +181,112 @@ describe("fetchOlder", () => {
   });
 });
 
+describe("fetchNewer", () => {
+  test("fetch after the newest, and append; then take events", async () => {
+    const first = [dmMessage(otherUser, [selfUser])];
+    const later = [dmMessage(otherUser, [selfUser])];
+    const { view, requests } = setup([
+      {
+        messages: first,
+        anchor: first[0].id,
+        foundOldest: true,
+        foundNewest: false,
+      },
+      {
+        messages: later,
+        anchor: first[0].id,
+        foundOldest: false,
+        foundNewest: true,
+      },
+    ]);
+    await view.fetchInitial();
+    const early = dmMessage(otherUser, [selfUser]);
+    view.handleMessage(early);
+    assert.deepEqual(ids(view.messages), ids(first));
+
+    await view.fetchNewer();
+    assert.deepEqual(requests[1], {
+      narrow,
+      anchor: first[0].id,
+      includeAnchor: false,
+      numBefore: 0,
+      numAfter: FETCH_BATCH_SIZE,
+    });
+    assert.deepEqual(ids(view.messages), ids([...first, ...later]));
+    assert.equal(view.haveNewest, true);
+
+    view.handleMessage(early);
+    assert.equal(view.messages.length, 3);
+  });
+});
+
+describe("handleFlagsUpdate", () => {
+  test("mark the named messages read, and notify once", async () => {
+    const messages = [
+      dmMessage(otherUser, [selfUser]),
+      dmMessage(otherUser, [selfUser]),
+    ];
+    const { view } = setup([
+      {
+        messages,
+        anchor: messages[0].id,
+        foundOldest: true,
+        foundNewest: true,
+      },
+    ]);
+    await view.fetchInitial();
+    const untouched = view.messages[1];
+    const before = view.version;
+    view.handleFlagsUpdate({
+      flag: "read",
+      op: "add",
+      messageIds: [messages[0].id],
+      all: false,
+    });
+    assert.deepEqual(view.messages[0].flags, ["read"]);
+    assert.equal(view.messages[1], untouched);
+    assert.equal(view.version, before + 1);
+
+    view.handleFlagsUpdate({
+      flag: "read",
+      op: "add",
+      messageIds: [messages[0].id],
+      all: false,
+    });
+    assert.equal(view.version, before + 1);
+  });
+
+  test("all messages at once", async () => {
+    const messages = [
+      dmMessage(otherUser, [selfUser]),
+      dmMessage(otherUser, [selfUser]),
+    ];
+    const { view } = setup([
+      {
+        messages,
+        anchor: messages[0].id,
+        foundOldest: true,
+        foundNewest: true,
+      },
+    ]);
+    await view.fetchInitial();
+    view.handleFlagsUpdate({
+      flag: "read",
+      op: "add",
+      messageIds: [],
+      all: true,
+    });
+    assert.deepEqual(
+      view.messages.map((message) => message.flags),
+      [["read"], ["read"]],
+    );
+  });
+});
+
 describe("handleMessage", () => {
   test("append a new message in the narrow", async () => {
     const { view } = setup([
-      { messages: [], foundOldest: true, foundNewest: true },
+      { messages: [], anchor: FAR, foundOldest: true, foundNewest: true },
     ]);
     await view.fetchInitial();
     const versionBefore = view.version;
@@ -159,7 +298,7 @@ describe("handleMessage", () => {
 
   test("not a message in another conversation", async () => {
     const { view } = setup([
-      { messages: [], foundOldest: true, foundNewest: true },
+      { messages: [], anchor: FAR, foundOldest: true, foundNewest: true },
     ]);
     await view.fetchInitial();
     view.handleMessage(dmMessage(thirdUser, [selfUser]));
@@ -175,7 +314,12 @@ describe("handleMessage", () => {
   test("no duplicate when the fetch already had it", async () => {
     const message = dmMessage(otherUser, [selfUser]);
     const { view } = setup([
-      { messages: [message], foundOldest: true, foundNewest: true },
+      {
+        messages: [message],
+        anchor: FAR,
+        foundOldest: true,
+        foundNewest: true,
+      },
     ]);
     await view.fetchInitial();
     view.handleMessage(message);

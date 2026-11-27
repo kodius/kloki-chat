@@ -32,6 +32,7 @@ export const en = {
     send: "Send",
     sending: "Sending…",
     failed: "Not sent. Tap to try again.",
+    unreadMarker: "New messages",
     today: "Today",
     yesterday: "Yesterday",
   },

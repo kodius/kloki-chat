@@ -5,9 +5,11 @@ import { narrowContainsMessage, type Narrow } from "../helpers/narrow.ts";
 
 export const FETCH_BATCH_SIZE = 100;
 
+export type Anchor = "newest" | "first_unread" | number;
+
 export type GetMessagesArgs = {
   narrow: Narrow;
-  anchor: "newest" | number;
+  anchor: Anchor;
   includeAnchor: boolean;
   numBefore: number;
   numAfter: number;
@@ -15,6 +17,8 @@ export type GetMessagesArgs = {
 
 export type GetMessagesResult = {
   messages: Message[];
+  /** The message id the server resolved the anchor to. */
+  anchor: number;
   foundOldest: boolean;
   foundNewest: boolean;
 };
@@ -22,25 +26,27 @@ export type GetMessagesResult = {
 /**
  * - `unstarted`, `fetchingInitial`: nothing to show yet.
  * - `idle`: ready to fetch more.
- * - `fetchingOlder`: a fetch of older messages is out.
+ * - `fetchingOlder`, `fetchingNewer`: a fetch of more messages is out.
  * - `backoff`: a fetch failed; wait before the next.
- * - `failed`: the first fetch failed; `retry` starts over.
+ * - `failed`: the first fetch failed; `fetchInitial` starts over.
  */
 export type FetchStatus =
   | "unstarted"
   | "fetchingInitial"
   | "idle"
   | "fetchingOlder"
+  | "fetchingNewer"
   | "backoff"
   | "failed";
 
 /**
- * The messages of one narrow, oldest first, as far back as fetched.
+ * The messages of one narrow, oldest first: a contiguous window of the
+ * conversation, grown at either end on demand.
  *
- * Starts from the newest and fetches older ones on demand (`fetchOlder`).
- * New messages arrive through the store's events (`handleMessage`), and are
- * added only once the newest end has been fetched, so the list never has a
- * gap in it.
+ * It opens around the first unread message (or at the newest when all is
+ * read), and `fetchOlder` / `fetchNewer` extend it. New messages arrive
+ * through the store's events (`handleMessage`), and are added only once the
+ * window reaches the newest end, so the list never has a gap in it.
  */
 export class MessageListView extends Notifier {
   readonly narrow: Narrow;
@@ -48,6 +54,17 @@ export class MessageListView extends Notifier {
   status: FetchStatus = "unstarted";
   haveOldest = false;
   haveNewest = false;
+  /**
+   * Where the list should open: the first unread message when the first fetch
+   * found one, else null (open at the newest).
+   */
+  initialAnchorMessageId: number | null = null;
+  /**
+   * Each message that was the oldest loaded when an older batch came in.
+   * They keep showing their sender, so that no row above the screen changes
+   * when a batch is prepended; see `buildListItems`.
+   */
+  readonly runStartIds = new Set<number>();
 
   private readonly getMessages: (
     args: GetMessagesArgs,
@@ -83,10 +100,10 @@ export class MessageListView extends Notifier {
     try {
       result = await this.getMessages({
         narrow: this.narrow,
-        anchor: "newest",
+        anchor: "first_unread",
         includeAnchor: true,
         numBefore: FETCH_BATCH_SIZE,
-        numAfter: 0,
+        numAfter: FETCH_BATCH_SIZE,
       });
     } catch {
       if (!this.disposed) this.setStatus("failed");
@@ -96,22 +113,50 @@ export class MessageListView extends Notifier {
     this.messages = mergeById(this.messages, result.messages);
     this.haveOldest = result.foundOldest;
     this.haveNewest = result.foundNewest;
+    // With nothing unread the server anchors past the newest message, and
+    // there is nothing to open at but the end.
+    const anchored = this.messages.find(
+      (message) => message.id >= result.anchor,
+    );
+    this.initialAnchorMessageId =
+      anchored && !anchored.flags.includes("read") ? anchored.id : null;
     this.setStatus("idle");
   }
 
-  async fetchOlder(): Promise<void> {
-    if (this.status !== "idle" || this.haveOldest) return;
+  fetchOlder(): Promise<void> {
     const oldest = this.messages[0];
-    if (!oldest) return;
-    this.setStatus("fetchingOlder");
+    if (this.haveOldest || !oldest) return Promise.resolve();
+    return this.fetchMore("fetchingOlder", oldest.id, (result) => {
+      if (result.messages.length > 0) this.runStartIds.add(oldest.id);
+      this.messages = mergeById(result.messages, this.messages);
+      this.haveOldest = result.foundOldest;
+    });
+  }
+
+  fetchNewer(): Promise<void> {
+    const newest = this.messages[this.messages.length - 1];
+    if (this.haveNewest || !newest) return Promise.resolve();
+    return this.fetchMore("fetchingNewer", newest.id, (result) => {
+      this.messages = mergeById(this.messages, result.messages);
+      this.haveNewest = result.foundNewest;
+    });
+  }
+
+  private async fetchMore(
+    status: "fetchingOlder" | "fetchingNewer",
+    anchor: number,
+    apply: (result: GetMessagesResult) => void,
+  ): Promise<void> {
+    if (this.status !== "idle") return;
+    this.setStatus(status);
     let result: GetMessagesResult;
     try {
       result = await this.getMessages({
         narrow: this.narrow,
-        anchor: oldest.id,
+        anchor,
         includeAnchor: false,
-        numBefore: FETCH_BATCH_SIZE,
-        numAfter: 0,
+        numBefore: status === "fetchingOlder" ? FETCH_BATCH_SIZE : 0,
+        numAfter: status === "fetchingNewer" ? FETCH_BATCH_SIZE : 0,
       });
     } catch {
       if (this.disposed) return;
@@ -123,8 +168,7 @@ export class MessageListView extends Notifier {
     }
     if (this.disposed) return;
     this.backoff = null;
-    this.messages = mergeById(result.messages, this.messages);
-    this.haveOldest = result.foundOldest;
+    apply(result);
     this.setStatus("idle");
   }
 
@@ -134,6 +178,33 @@ export class MessageListView extends Notifier {
     if (!narrowContainsMessage(this.narrow, message, this.selfUserId)) return;
     this.messages = mergeById(this.messages, [message]);
     this.notify();
+  }
+
+  /**
+   * https://zulip.com/api/get-events#update_message_flags-add (and -remove),
+   * for the messages this list holds.
+   */
+  handleFlagsUpdate(args: {
+    flag: string;
+    op: "add" | "remove";
+    messageIds: number[];
+    all: boolean;
+  }): void {
+    const ids = new Set(args.messageIds);
+    let changed = false;
+    this.messages = this.messages.map((message) => {
+      if (!args.all && !ids.has(message.id)) return message;
+      const has = message.flags.includes(args.flag);
+      if (has === (args.op === "add")) return message;
+      changed = true;
+      return {
+        ...message,
+        flags: has
+          ? message.flags.filter((flag) => flag !== args.flag)
+          : [...message.flags, args.flag],
+      };
+    });
+    if (changed) this.notify();
   }
 }
 

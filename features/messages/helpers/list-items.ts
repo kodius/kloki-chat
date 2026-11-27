@@ -3,6 +3,8 @@ import type { OutboxMessage } from "../store/outbox.ts";
 
 export type ListItem =
   | { kind: "date"; key: string; timestamp: number }
+  /** The line above the first message that was unread when the list opened. */
+  | { kind: "unreadMarker"; key: string }
   | {
       kind: "message";
       key: string;
@@ -25,29 +27,54 @@ const dayKey = (ms: number): string => {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 };
 
+export type ListOptions = {
+  /** The line goes above this message. */
+  firstUnreadMessageId?: number | null;
+  /** Whether the first message here is the conversation's first. */
+  haveOldest?: boolean;
+  /** Messages that show their sender whatever comes before them. */
+  runStartIds?: ReadonlySet<number>;
+};
+
 /**
  * The rows of a message list, oldest first: a date row where the day changes,
  * then each message, the sender shown at the start of each run.
  *
  * The outbox comes last, written by the self user.
+ *
+ * **A row never changes because older messages arrived.** The list keeps its
+ * place across a prepend only if every row above the screen stays as it was,
+ * so the two things that depend on the previous message are settled without
+ * it at the top of what is loaded:
+ * - No date row above the first message until it is known to be the first of
+ *   the conversation. When older messages come, a date row is *added* there
+ *   if the day differs, which is an insertion, not a change.
+ * - The message that was first when a batch was prepended keeps showing its
+ *   sender (`runStartIds`), even if the batch turned out to end with the same
+ *   sender a minute earlier.
  */
 export const buildListItems = (
   messages: Message[],
   outbox: OutboxMessage[],
   selfUserId: number,
+  options: ListOptions = {},
 ): ListItem[] => {
   const items: ListItem[] = [];
   let lastDay: string | null = null;
   let lastSender: number | null = null;
   let lastTime = 0;
+  let first = true;
 
   const next = (senderId: number, ms: number) => {
     const day = dayKey(ms);
     if (day !== lastDay) {
-      items.push({ kind: "date", key: `date-${day}`, timestamp: ms });
+      if (!first || options.haveOldest !== false) {
+        items.push({ kind: "date", key: `date-${day}`, timestamp: ms });
+      }
       lastDay = day;
       lastSender = null;
     }
+    first = false;
     const showSender = senderId !== lastSender || ms - lastTime > SENDER_RUN_MS;
     lastSender = senderId;
     lastTime = ms;
@@ -55,7 +82,12 @@ export const buildListItems = (
   };
 
   for (const message of messages) {
-    const showSender = next(message.sender_id, message.timestamp * 1000);
+    let showSender = next(message.sender_id, message.timestamp * 1000);
+    if (options.runStartIds?.has(message.id)) showSender = true;
+    if (message.id === options.firstUnreadMessageId) {
+      items.push({ kind: "unreadMarker", key: "unread-marker" });
+      showSender = true;
+    }
     items.push({
       kind: "message",
       key: `m-${message.id}`,

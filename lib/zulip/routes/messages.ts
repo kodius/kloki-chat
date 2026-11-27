@@ -16,6 +16,7 @@ export const getMessages = async (
   },
 ): Promise<{
   messages: Message[];
+  anchor: number;
   foundOldest: boolean;
   foundNewest: boolean;
 }> => {
@@ -37,9 +38,10 @@ export const getMessages = async (
       },
     }),
   );
-  const { messages, found_oldest, found_newest } = json;
+  const { messages, anchor, found_oldest, found_newest } = json;
   if (
     !Array.isArray(messages) ||
+    typeof anchor !== "number" ||
     typeof found_oldest !== "boolean" ||
     typeof found_newest !== "boolean"
   ) {
@@ -47,11 +49,12 @@ export const getMessages = async (
       kind: "malformed",
       routeName: "getMessages",
       httpStatus: 200,
-      message: "missing `messages`, `found_oldest` or `found_newest`",
+      message: "missing `messages`, `anchor`, `found_oldest` or `found_newest`",
     });
   }
   return {
     messages: messages as Message[],
+    anchor,
     foundOldest: found_oldest,
     foundNewest: found_newest,
   };
@@ -78,6 +81,19 @@ export const sendDirectMessage = async (
         local_id: args.localId,
         read_by_sender: true,
       },
+    }),
+  );
+};
+
+/** https://zulip.com/api/update-message-flags, adding `read`. */
+export const markMessagesRead = async (
+  api: ZulipApi,
+  messageIds: number[],
+): Promise<void> => {
+  await api.request("updateMessageFlags", (init) =>
+    api.client.POST("/messages/flags", {
+      ...init,
+      body: { messages: messageIds, op: "add", flag: "read" },
     }),
   );
 };
