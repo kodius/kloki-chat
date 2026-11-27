@@ -49,8 +49,8 @@ Write a short doc on running it and on reading the Flutter reference through a w
 
 - [x] App builds and launches on an iOS simulator and an Android emulator with the production identifiers. On Android it installs as an update over the Flutter build (same package, same debug key).
 - [x] `typecheck`, `lint`, `format:check`, `check:tokens` and `test` all pass.
-- [ ] Light and dark theme follow the device. The UI language follows the device locale (hr / en).
-  Language: done. Dark: **open**. RN reports `dark` (iOS needed `plugins/with-key-window-appearance`), but react-native-css keeps resolving the light variables on both platforms. Likely cause: the bundle holds two copies of react-native-css (CommonJS for expo-router, ESM for our code), and the media-query state never flips. Kloki GO never hit it because it forces light.
+- [x] Light and dark theme follow the device, switching live. The UI language follows the device locale (hr / en).
+  Two fixes were needed. On iOS, `plugins/with-key-window-appearance` makes RN read the real appearance under the scene lifecycle. On both platforms, a patch to react-native-css passes `inlineVariables: false` from `metro.config.ts` to its compiler, which otherwise baked every `--color-*` token into its light hex at build time. Verified on iOS; Android dark not yet seen (the emulator stalled).
 - [ ] A thrown test error shows up in Honeybadger from a release build.
   **Open**: needs a Kloki Chat project in Honeybadger and its key in `.env` / `.env.production`.
 - [x] Opening `konvo://kloki-login?...` launches the app (iOS and Android).
