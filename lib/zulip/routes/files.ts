@@ -37,3 +37,21 @@ export const getFileTemporaryUrl = async (
   }
   return json.url;
 };
+
+/**
+ * The names of the Unicode emoji, by code: the file at the register's
+ * `server_emoji_data_url`. A static file, public, that changes with the
+ * server's version (its URL has a hash in it).
+ */
+export const fetchEmojiData = async (
+  url: string,
+): Promise<Record<string, string[]>> => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`emoji data: ${response.status}`);
+  const json: unknown = await response.json();
+  const codeToNames = (json as { code_to_names?: unknown }).code_to_names;
+  if (typeof codeToNames !== "object" || codeToNames === null) {
+    throw new Error("emoji data: no `code_to_names`");
+  }
+  return codeToNames as Record<string, string[]>;
+};

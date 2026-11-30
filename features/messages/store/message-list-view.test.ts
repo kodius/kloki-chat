@@ -5,10 +5,17 @@ import {
   dmMessage,
   otherUser,
   selfUser,
+  stream,
+  streamMessage,
   thirdUser,
 } from "../../../lib/test/example-data.ts";
 import type { Message } from "../../../lib/zulip/types.ts";
-import { dmNarrow } from "../helpers/narrow.ts";
+import {
+  channelNarrow,
+  dmNarrow,
+  topicNarrow,
+  type Narrow,
+} from "../helpers/narrow.ts";
 import {
   FETCH_BATCH_SIZE,
   MessageListView,
@@ -381,5 +388,116 @@ describe("hidden messages", () => {
     assert.equal(view.runStartIds.size, 0);
     void view.fetchOlder();
     assert.equal(requests[2].anchor, older[0].id);
+  });
+});
+
+describe("edits, moves and deletions", () => {
+  const dev = stream({ name: "dev" });
+  const other = stream({ name: "other" });
+
+  const loaded = async (viewNarrow: Narrow, messages: Message[]) => {
+    const view = new MessageListView({
+      narrow: viewNarrow,
+      selfUserId: self,
+      getMessages: async () => ({
+        messages,
+        anchor: FAR,
+        foundOldest: true,
+        foundNewest: true,
+      }),
+    });
+    await view.fetchInitial();
+    return view;
+  };
+  const event = (fields: Record<string, unknown>) =>
+    ({ id: 1, type: "update_message", ...fields }) as never;
+
+  test("an edit replaces the content and says when", async () => {
+    const [first, second] = [
+      streamMessage(otherUser, dev, "plans"),
+      streamMessage(otherUser, dev, "plans"),
+    ];
+    const view = await loaded(topicNarrow(dev.stream_id, "plans"), [
+      first,
+      second,
+    ]);
+    const version = view.version;
+    view.handleUpdateMessage(
+      event({
+        message_id: second.id,
+        message_ids: [second.id],
+        rendered_content: "<p>Fixed</p>",
+        edit_timestamp: 1_764_240_000,
+        flags: ["mentioned"],
+      }),
+    );
+    assert.equal(view.messages[1].content, "<p>Fixed</p>");
+    assert.equal(view.messages[1].last_edit_timestamp, 1_764_240_000);
+    assert.deepEqual(view.messages[1].flags, ["mentioned"]);
+    // The other message is the same object: its row needn't draw again.
+    assert.equal(view.messages[0], first);
+    assert.equal(view.version, version + 1);
+  });
+
+  test("an event for messages not here changes nothing", async () => {
+    const view = await loaded(topicNarrow(dev.stream_id, "plans"), [
+      streamMessage(otherUser, dev, "plans"),
+    ]);
+    const version = view.version;
+    view.handleUpdateMessage(
+      event({ message_id: 1, message_ids: [1], rendered_content: "<p>x</p>" }),
+    );
+    view.handleDeleteMessage([1]);
+    assert.equal(view.version, version);
+  });
+
+  test("messages moved to another topic leave the topic, and stay in the channel", async () => {
+    const messages = [
+      streamMessage(otherUser, dev, "plans"),
+      streamMessage(otherUser, dev, "plans"),
+    ];
+    const move = event({
+      message_id: messages[1].id,
+      message_ids: [messages[1].id],
+      stream_id: dev.stream_id,
+      orig_subject: "plans",
+      subject: "roadmap",
+    });
+
+    const inTopic = await loaded(topicNarrow(dev.stream_id, "plans"), messages);
+    inTopic.handleUpdateMessage(move);
+    assert.deepEqual(ids(inTopic.messages), [messages[0].id]);
+
+    const inChannel = await loaded(channelNarrow(dev.stream_id), messages);
+    inChannel.handleUpdateMessage(move);
+    assert.deepEqual(
+      inChannel.messages.map((message) => message.subject),
+      ["plans", "roadmap"],
+    );
+  });
+
+  test("messages moved to another channel leave the channel", async () => {
+    const messages = [streamMessage(otherUser, dev, "plans")];
+    const view = await loaded(channelNarrow(dev.stream_id), messages);
+    view.handleUpdateMessage(
+      event({
+        message_id: messages[0].id,
+        message_ids: [messages[0].id],
+        stream_id: dev.stream_id,
+        new_stream_id: other.stream_id,
+        orig_subject: "plans",
+      }),
+    );
+    assert.deepEqual(view.messages, []);
+  });
+
+  test("deleted messages leave the list", async () => {
+    const messages = [
+      dmMessage(otherUser, [selfUser]),
+      dmMessage(otherUser, [selfUser]),
+    ];
+    const view = await loaded(narrow, messages);
+    view.handleDeleteMessage([messages[0].id]);
+    assert.deepEqual(ids(view.messages), [messages[1].id]);
   });
 });

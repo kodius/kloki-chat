@@ -7,13 +7,20 @@ import type {
 } from "../../../lib/zulip/types.ts";
 import { ChannelStore } from "../../channels/store/channel-store.ts";
 import { Topics } from "../../channels/store/topics.ts";
+import { EmojiStore } from "../../emoji/store/emoji-store.ts";
 import { RecentDmConversations } from "../../dms/store/recent-dm-conversations.ts";
-import type { Narrow } from "../../messages/helpers/narrow.ts";
+import type { Narrow, SendableNarrow } from "../../messages/helpers/narrow.ts";
 import {
   MessageStore,
   type MessagesApi,
 } from "../../messages/store/message-store.ts";
 import { Outbox } from "../../messages/store/outbox.ts";
+import { SavedSnippets } from "../../snippets/store/saved-snippets.ts";
+import {
+  TypingNotifier,
+  TypingStatus,
+} from "../../typing/store/typing-status.ts";
+import { UserGroupStore } from "../../user-groups/store/user-group-store.ts";
 import { Unreads } from "../../unreads/store/unreads.ts";
 import { UserStore } from "../../users/store/user-store.ts";
 
@@ -30,6 +37,8 @@ const OFFLINE_API: MessagesApi = {
   sendMessage: () => Promise.reject(new Error("offline")),
   markMessagesRead: () => Promise.reject(new Error("offline")),
   markNarrowBatchRead: () => Promise.reject(new Error("offline")),
+  getRawContent: () => Promise.reject(new Error("offline")),
+  editContent: () => Promise.reject(new Error("offline")),
 };
 
 const OFFLINE_CHANNELS_API: ChannelsApi = {
@@ -94,6 +103,15 @@ export class PerAccountStore extends Notifier {
   readonly channels: ChannelStore;
   readonly unreads: Unreads;
   readonly topics: Topics;
+  readonly userGroups: UserGroupStore;
+  readonly emoji: EmojiStore;
+  readonly savedSnippets: SavedSnippets;
+  /** The largest file the realm takes, in bytes; 0 when it takes none. */
+  readonly maxUploadBytes: number;
+  /** Who is typing where. */
+  readonly typing: TypingStatus;
+  /** Tells the server when the user is typing. */
+  readonly typingNotifier: TypingNotifier;
   readonly channelsApi: ChannelsApi;
   /**
    * A short-lived URL, relative to the realm, at which an uploaded file can
@@ -110,6 +128,8 @@ export class PerAccountStore extends Notifier {
     snapshot: InitialSnapshot;
     messagesApi?: MessagesApi;
     channelsApi?: ChannelsApi;
+    fetchEmojiData?: (url: string) => Promise<Record<string, string[]>>;
+    sendTypingStatus?: (narrow: SendableNarrow, op: "start" | "stop") => void;
     getFileTemporaryUrl?: PerAccountStore["getFileTemporaryUrl"];
     outbox?: Outbox;
     authHeaders?: Record<string, string>;
@@ -142,6 +162,30 @@ export class PerAccountStore extends Notifier {
       initial: snapshot.unread_msgs,
       selfUserId: snapshot.user_id,
       channels: this.channels,
+    });
+    this.userGroups = new UserGroupStore(snapshot);
+    this.savedSnippets = new SavedSnippets(snapshot);
+    this.maxUploadBytes =
+      (snapshot.max_file_upload_size_mib ?? 0) * 1024 * 1024;
+    const emojiDataUrl = snapshot.server_emoji_data_url;
+    this.emoji = new EmojiStore({
+      snapshot,
+      fetchData: () =>
+        emojiDataUrl && init.fetchEmojiData
+          ? init.fetchEmojiData(emojiDataUrl)
+          : Promise.reject(new Error("offline")),
+    });
+    this.typing = new TypingStatus({
+      selfUserId: snapshot.user_id,
+      expiryMs:
+        snapshot.server_typing_started_expiry_period_milliseconds ?? 15_000,
+    });
+    this.typingNotifier = new TypingNotifier({
+      send: init.sendTypingStatus ?? (() => {}),
+      startedWaitMs:
+        snapshot.server_typing_started_wait_period_milliseconds ?? 10_000,
+      stoppedWaitMs:
+        snapshot.server_typing_stopped_wait_period_milliseconds ?? 5_000,
     });
     this.topics = new Topics((channelId) =>
       this.channelsApi.getTopics(channelId),
@@ -185,6 +229,9 @@ export class PerAccountStore extends Notifier {
   dispose(): void {
     this.messages.dispose();
     this.topics.dispose();
+    this.typing.dispose();
+    this.emoji.dispose();
+    this.typingNotifier.dispose();
   }
 
   /**
@@ -215,11 +262,25 @@ export class PerAccountStore extends Notifier {
         this.messages.handleUpdateMessageFlagsEvent(event);
         this.unreads.handleUpdateMessageFlagsEvent(event);
         break;
+      case "user_group":
+        this.userGroups.handleUserGroupEvent(event);
+        break;
+      case "saved_snippets":
+        this.savedSnippets.handleSavedSnippetsEvent(event);
+        break;
+      case "realm_emoji":
+        this.emoji.handleRealmEmojiEvent(event);
+        break;
+      case "typing":
+        this.typing.handleTypingEvent(event);
+        break;
       case "update_message":
+        this.messages.handleUpdateMessageEvent(event);
         this.unreads.handleUpdateMessageEvent(event);
         this.topics.handleUpdateMessageEvent(event);
         break;
       case "delete_message":
+        this.messages.handleDeleteMessageEvent(event);
         this.unreads.handleDeleteMessageEvent(event);
         break;
       case "stream":

@@ -109,6 +109,9 @@ iOS is the reference for how it should feel; Android gets its own native equival
   The list itself is Legend List, oldest at the top (not inverted, not FlashList:
   see the plan, Phase 3b). **A row must never change because older messages arrived**,
   or the list loses its place; `buildListItems` documents how that is kept.
+- **Composing** (`features/compose/`): one `ComposeBox` for every narrow that takes messages.
+  What a completion is and how its results are ranked is pure and tested
+  (`features/autocomplete/model/`); the box only shows it.
 - **Settings** (`features/settings/`): the device's own choices, in `settingsStore`
   (loaded at launch, saved on change). Read with `useSettings`.
 - **Message content** (`features/content/`): the server's HTML is parsed into a node tree

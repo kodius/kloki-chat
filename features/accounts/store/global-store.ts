@@ -21,13 +21,16 @@ import {
   unsubscribe,
 } from "@/lib/zulip/routes/channels";
 import { getEvents, registerQueue } from "@/lib/zulip/routes/events";
-import { getFileTemporaryUrl } from "@/lib/zulip/routes/files";
+import { fetchEmojiData, getFileTemporaryUrl } from "@/lib/zulip/routes/files";
 import {
+  editMessageContent,
   getMessages,
+  getRawMessageContent,
   markMessagesRead,
   markNarrowBatchRead,
   sendChannelMessage,
   sendDirectMessage,
+  setTypingStatus,
 } from "@/lib/zulip/routes/messages";
 
 type NewAccount = Omit<Account, "id"> & { apiKey: string };
@@ -173,6 +176,8 @@ class GlobalStore extends Notifier {
                     topic: narrow.topic,
                   }),
             markMessagesRead: (ids) => markMessagesRead(api, ids),
+            getRawContent: (messageId) => getRawMessageContent(api, messageId),
+            editContent: (args) => editMessageContent(api, args),
             // Only unread messages: an index the server has, which matters
             // in a narrow with a long history.
             markNarrowBatchRead: (args) =>
@@ -189,6 +194,15 @@ class GlobalStore extends Notifier {
             subscribe: (name) => subscribe(api, name),
             unsubscribe: (name) => unsubscribe(api, name),
           },
+          // Best effort: a lost typing notice isn't worth telling anyone.
+          sendTypingStatus: (narrow, op) =>
+            void setTypingStatus(
+              api,
+              narrow.kind === "dm"
+                ? { op, to: narrow.allRecipientIds }
+                : { op, channelId: narrow.channelId, topic: narrow.topic },
+            ).catch(() => {}),
+          fetchEmojiData: (url) => fetchEmojiData(url),
           getFileTemporaryUrl: (file) => getFileTemporaryUrl(api, file),
           authHeaders: { Authorization: api.authorization ?? "" },
         });

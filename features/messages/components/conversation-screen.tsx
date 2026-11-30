@@ -13,7 +13,7 @@ import { usePerAccountStore } from "@/features/account-store/hooks/use-per-accou
 import type { PerAccountStore } from "@/features/account-store/store/per-account-store";
 import { topicDisplayName } from "@/features/channels/helpers/topic-display";
 import { conversationTitle } from "@/features/dms/helpers/conversation-title";
-import { ComposeBox } from "@/features/messages/components/compose-box";
+import { ComposeBox } from "@/features/compose/components/compose-box";
 import { MessageList } from "@/features/messages/components/message-list";
 import {
   PERF_HUD_ENABLED,
@@ -22,7 +22,6 @@ import {
 import {
   isConversation,
   otherRecipientIds,
-  topicNarrow,
   type Narrow,
 } from "@/features/messages/helpers/narrow";
 import { useMessageListView } from "@/features/messages/hooks/use-message-list-view";
@@ -33,7 +32,11 @@ import { useThemeColor } from "@/hooks/use-theme-color";
 import { interpolate } from "@/lib/i18n/interpolate";
 import type { Messages } from "@/lib/i18n/types";
 import { useMessages } from "@/lib/i18n/use-messages";
+import { chooseOption } from "@/lib/native/choose-option";
 import { useWatch } from "@/lib/store/use-watch";
+import type { Message } from "@/lib/zulip/types";
+
+const EMPTY: Message[] = [];
 
 /** What the header and the compose box call the narrow. */
 const describe = (
@@ -102,8 +105,8 @@ export const ConversationScreen = (props: {
   const spinner = useThemeColor("--muted-foreground");
   const settings = useSettings();
   const insets = useSafeAreaInsets();
-  const [topic, setTopic] = useState("");
   const [sentCount, setSentCount] = useState(0);
+  const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
 
   const { title, placeholder } = describe(store, narrow, m);
 
@@ -116,18 +119,19 @@ export const ConversationScreen = (props: {
 
   const status = view?.status ?? "unstarted";
   const loading = status === "unstarted" || status === "fetchingInitial";
+  // A view across conversations has nowhere for a message to go.
+  const composeNarrow =
+    narrow.kind === "channel" || isConversation(narrow) ? narrow : null;
 
-  const destination =
-    narrow.kind === "channel"
-      ? topicNarrow(narrow.channelId, topic.trim())
-      : isConversation(narrow)
-        ? narrow
-        : null;
-
-  const handleSend = (content: string) => {
-    if (!destination) return;
-    void store.messages.sendMessage(destination, content);
-    setSentCount((count) => count + 1);
+  const handleLongPress = (message: Message) => {
+    // Until the full list of actions exists: one's own messages can be edited.
+    if (message.sender_id !== store.selfUserId || !composeNarrow) return;
+    chooseOption({
+      title: m.compose.messageActions,
+      options: [{ label: m.compose.editMessage, value: message.id }],
+      cancelLabel: m.channels.cancel,
+      onChoose: setEditingMessageId,
+    });
   };
 
   return (
@@ -171,7 +175,8 @@ export const ConversationScreen = (props: {
             view={view}
             outbox={pending}
             sentCount={sentCount}
-            bottomInset={destination ? 0 : insets.bottom}
+            bottomInset={composeNarrow ? 0 : insets.bottom}
+            onLongPressMessage={handleLongPress}
             markReadOnScroll={appliesToNarrow(
               settings.markReadOnScroll,
               narrow,
@@ -180,22 +185,15 @@ export const ConversationScreen = (props: {
         )
       )}
 
-      {destination ? (
+      {composeNarrow ? (
         <ComposeBox
+          narrow={composeNarrow}
           placeholder={placeholder}
-          onSend={handleSend}
-          topic={
-            narrow.kind === "channel"
-              ? {
-                  value: topic,
-                  onChange: setTopic,
-                  placeholder: store.mandatoryTopics
-                    ? m.conversation.topicPlaceholder
-                    : store.emptyTopicDisplayName,
-                  required: store.mandatoryTopics,
-                }
-              : undefined
-          }
+          messages={view?.messages ?? EMPTY}
+          editingMessageId={editingMessageId}
+          onEditingDone={() => setEditingMessageId(null)}
+          onSent={() => setSentCount((count) => count + 1)}
+          insertion={null}
         />
       ) : null}
       {PERF_HUD_ENABLED ? <PerfHud /> : null}

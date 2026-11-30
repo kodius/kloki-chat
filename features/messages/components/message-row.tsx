@@ -12,6 +12,7 @@ import { parsedContent } from "@/features/content/model/content-cache";
 import type { ListItem } from "@/features/messages/helpers/list-items";
 import { UserAvatar } from "@/features/users/components/user-avatar";
 import { cn } from "@/lib/cn";
+import type { Message } from "@/lib/zulip/types";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { useMessages } from "@/lib/i18n/use-messages";
 
@@ -21,6 +22,7 @@ const GUTTER = 12;
 type Props = {
   item: Extract<ListItem, { kind: "message" | "outbox" }>;
   onRetry: (localId: string) => void;
+  onLongPress?: (message: Message) => void;
   contentContext: ContentContext;
 };
 
@@ -45,6 +47,8 @@ export const MessageRow = memo(function MessageRow(props: Props) {
       ? item.message.timestamp * 1000
       : item.outbox.createdAt;
   const state = item.kind === "outbox" ? item.outbox.state : null;
+  const edited =
+    item.kind === "message" && item.message.last_edit_timestamp !== undefined;
 
   const body = (
     <View
@@ -67,6 +71,9 @@ export const MessageRow = memo(function MessageRow(props: Props) {
               {senderName}
             </_Text>
             <_Text variant="caption">{formatTime(timeMs, locale)}</_Text>
+            {edited ? (
+              <_Text variant="caption">· {m.compose.edited}</_Text>
+            ) : null}
           </View>
         ) : null}
         {item.kind === "message" ? (
@@ -97,6 +104,17 @@ export const MessageRow = memo(function MessageRow(props: Props) {
       <Pressable
         accessibilityRole="button"
         onPress={() => props.onRetry(item.outbox.localId)}
+      >
+        {body}
+      </Pressable>
+    );
+  }
+  if (item.kind === "message" && props.onLongPress) {
+    const { message } = item;
+    return (
+      <Pressable
+        delayLongPress={350}
+        onLongPress={() => props.onLongPress?.(message)}
       >
         {body}
       </Pressable>

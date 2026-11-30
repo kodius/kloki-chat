@@ -49,6 +49,14 @@
       "expo-router",
       "expo-video",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose photos from your library and send them in Kloki Chat messages.",
+          "cameraPermission": "By allowing camera access, you can take photos and send them in Kloki Chat messages.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-font",
         {
           "ios": {

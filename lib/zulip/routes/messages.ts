@@ -172,3 +172,69 @@ export const markNarrowBatchRead = async (
     foundNewest: found_newest,
   };
 };
+
+/**
+ * https://zulip.com/api/get-message, for the Markdown the message was
+ * written in: what an edit starts from, and what a quote quotes.
+ */
+export const getRawMessageContent = async (
+  api: ZulipApi,
+  messageId: number,
+): Promise<string> => {
+  const json = await api.request("getMessage", (init) =>
+    api.client.GET("/messages/{message_id}", {
+      ...init,
+      params: {
+        path: { message_id: messageId },
+        query: { apply_markdown: false, allow_empty_topic_name: true },
+      },
+    }),
+  );
+  const message = json.message as { content?: unknown } | undefined;
+  if (typeof message?.content !== "string") {
+    throw new ApiError({
+      kind: "malformed",
+      routeName: "getMessage",
+      httpStatus: 200,
+      message: "response field `message.content` is not a string",
+    });
+  }
+  return message.content;
+};
+
+/** https://zulip.com/api/update-message, changing what it says. */
+export const editMessageContent = async (
+  api: ZulipApi,
+  args: { messageId: number; content: string },
+): Promise<void> => {
+  await api.request("updateMessage", (init) =>
+    api.client.PATCH("/messages/{message_id}", {
+      ...init,
+      params: { path: { message_id: args.messageId } },
+      body: { content: args.content },
+    }),
+  );
+};
+
+/** https://zulip.com/api/set-typing-status */
+export const setTypingStatus = async (
+  api: ZulipApi,
+  args: { op: "start" | "stop" } & (
+    { to: number[] } | { channelId: number; topic: string }
+  ),
+): Promise<void> => {
+  await api.request("setTypingStatus", (init) =>
+    api.client.POST("/typing", {
+      ...init,
+      body:
+        "to" in args
+          ? { op: args.op, type: "direct", to: args.to }
+          : {
+              op: args.op,
+              type: "stream",
+              stream_id: args.channelId,
+              topic: args.topic,
+            },
+    }),
+  );
+};

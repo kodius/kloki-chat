@@ -366,10 +366,30 @@ Unsupported constructs fall back to the TeX source.
 
 ### Acceptance criteria
 
-- [ ] Each autocomplete type inserts correct Zulip markdown.
-- [ ] Uploading a large photo shows progress, and the message links the file.
-- [ ] Editing a message updates it in place for everyone.
-- [ ] Typing shows on the other device within a second and stops after the timeout.
+- [x] Each autocomplete type inserts correct Zulip markdown. (A user, an emoji and a channel were completed on the simulator and sent: `@**Dino Đanić** :tada: #**opći**`, which the server rendered as a mention, an emoji and a channel link. Groups, wildcards, silent mentions, a shared name and a channel name the syntax can't hold are covered by tests of the same code.)
+- [x] Uploading a large photo shows progress, and the message links the file. (A photo from the simulator's library was uploaded and sent; the link took the placeholder's place and the picture showed. The upload was too fast there to see the bar move: **progress wasn't seen on a slow connection**.)
+- [x] Editing a message updates it in place for everyone. (Edited on the simulator; the server had the new text and the row changed where it stood, marked "edited". Seen on this client only.)
+- [ ] Typing shows on the other device within a second and stops after the timeout. **Not checked**: it takes two accounts in one conversation, and there is one test account. The timing rules, both for what is sent and for what is shown, are covered by tests with a fake clock.
+
+### Decisions made here
+
+- **One compose box** (`features/compose/`) for every narrow that takes messages. It owns the text, the topic field, completions, uploads, snippets, typing notices and edit mode; the screen tells it only where messages go.
+- **Completions** show in a list above the box as the text is typed, without taking the keyboard. What counts as being in the middle of a mention, an emoji or a channel link follows the Flutter app's rules, written without Unicode property escapes (the JS engine can't be counted on for them), so a few exotic punctuation marks differ.
+- **Ranking of users**: how well the name matches, then, in a channel, who wrote last in the topic and in the channel, then who the user last wrote with in DMs, people before bots, then by name; a match on the e-mail alone comes last. "Who wrote last" is read from the messages on screen, not from a record kept of the whole channel as in the Flutter app.
+- **The topic field** suggests the channel's topics once it has focus.
+- **Emoji names** come from the server's emoji data file, fetched the first time an emoji is completed; the realm's own emoji and `:zulip:` are there at once.
+- **Uploads** go by XMLHttpRequest, for the progress. A placeholder link stands in the text until the file's own link takes its place; a file over the realm's limit is refused before it is sent.
+- **Editing** puts the message's Markdown in the box and gives back what was being written when the edit ends. Until Phase 10 brings the full list of actions, a long press on one's own message offers only "Edit message".
+- **Saved snippets** can be picked and inserted; making and changing them is left to the web app for now.
+- **Open lists follow edits, moves and deletions** from the event queue. A message moved *into* an open list isn't fetched; it shows the next time the list opens.
+- The compose input's height is set by hand: on iOS it grew with its text but didn't shrink back when emptied.
+- `expo-image-picker` and `expo-document-picker` were added, which needs a new native build.
+
+### Not checked
+
+- **The camera** (the simulator has none) and **the file picker**.
+- **User groups and custom emoji in the list**: the dev realm has neither.
+- **Android**, as before.
 
 ---
 

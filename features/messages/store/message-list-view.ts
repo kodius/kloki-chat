@@ -1,6 +1,6 @@
 import { BackoffMachine } from "../../../lib/backoff.ts";
 import { Notifier } from "../../../lib/store/notifier.ts";
-import type { Message } from "../../../lib/zulip/types.ts";
+import type { Message, ZulipEvent } from "../../../lib/zulip/types.ts";
 import { narrowContainsMessage, type Narrow } from "../helpers/narrow.ts";
 
 export const FETCH_BATCH_SIZE = 100;
@@ -224,6 +224,82 @@ export class MessageListView extends Notifier {
     if (!narrowContainsMessage(this.narrow, message, this.selfUserId)) return;
     if (!this.isVisible(message)) return;
     this.messages = mergeById(this.messages, [message]);
+    this.notify();
+  }
+
+  /**
+   * https://zulip.com/api/get-events#update_message
+   *
+   * An edit replaces the message's content. A move changes where its
+   * messages are, and those no longer in this narrow leave the list.
+   * Messages moved *into* the narrow are not fetched: they show the next
+   * time the list is opened.
+   */
+  handleUpdateMessage(event: ZulipEvent): void {
+    const editedId = event.message_id;
+    const movedIds = new Set(
+      Array.isArray(event.message_ids) ? (event.message_ids as number[]) : [],
+    );
+    const newChannelId =
+      typeof event.new_stream_id === "number" ? event.new_stream_id : null;
+    const newTopic =
+      typeof event.orig_subject === "string" &&
+      typeof event.subject === "string"
+        ? event.subject
+        : null;
+    const moves = newChannelId !== null || newTopic !== null;
+
+    let changed = false;
+    const next: Message[] = [];
+    for (const message of this.messages) {
+      let updated = message;
+      if (
+        message.id === editedId &&
+        typeof event.rendered_content === "string"
+      ) {
+        updated = {
+          ...updated,
+          content: event.rendered_content,
+          last_edit_timestamp:
+            typeof event.edit_timestamp === "number"
+              ? event.edit_timestamp
+              : updated.last_edit_timestamp,
+          // The edit may have added or removed a mention.
+          flags: Array.isArray(event.flags)
+            ? (event.flags as string[])
+            : updated.flags,
+        };
+      }
+      if (moves && movedIds.has(message.id) && message.type === "stream") {
+        updated = {
+          ...updated,
+          stream_id: newChannelId ?? updated.stream_id,
+          subject: newTopic ?? updated.subject,
+        };
+      }
+      if (updated !== message) changed = true;
+      if (
+        updated !== message &&
+        !(
+          narrowContainsMessage(this.narrow, updated, this.selfUserId) &&
+          this.isVisible(updated)
+        )
+      ) {
+        continue;
+      }
+      next.push(updated);
+    }
+    if (!changed) return;
+    this.messages = next;
+    this.notify();
+  }
+
+  /** https://zulip.com/api/get-events#delete_message */
+  handleDeleteMessage(messageIds: number[]): void {
+    const ids = new Set(messageIds);
+    const next = this.messages.filter((message) => !ids.has(message.id));
+    if (next.length === this.messages.length) return;
+    this.messages = next;
     this.notify();
   }
 

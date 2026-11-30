@@ -37,6 +37,11 @@ export class UserStore {
     }
   }
 
+  /** Every user known, active or not. */
+  all(): Iterable<User> {
+    return this.users.values();
+  }
+
   get(userId: number): User | null {
     return this.users.get(userId) ?? null;
   }

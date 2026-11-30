@@ -31,6 +31,8 @@ const setup = (
         foundNewest: true,
       }),
       markMessagesRead: async () => {},
+      getRawContent: async () => "",
+      editContent: async () => {},
       markNarrowBatchRead: async (args) => {
         batchRequests.push(args);
         const next = batches.shift();

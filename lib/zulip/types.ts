@@ -40,8 +40,48 @@ export type InitialSnapshot = {
   unread_msgs: UnreadMessagesSnapshot;
   user_topics: UserTopic[];
   realm_mandatory_topics: boolean;
+  realm_user_groups?: UserGroup[];
+  saved_snippets?: SavedSnippet[];
+  /** The largest upload the realm takes, in MiB; absent or 0 for none at all. */
+  max_file_upload_size_mib?: number;
+  /** The realm's own emoji, by id. */
+  realm_emoji?: Record<string, RealmEmoji>;
+  /** Where the names of the Unicode emoji are to be had. */
+  server_emoji_data_url?: string;
+  /** How long a "started typing" lasts when not renewed. */
+  server_typing_started_expiry_period_milliseconds?: number;
+  /** How long without a key before "stopped typing" is sent. */
+  server_typing_stopped_wait_period_milliseconds?: number;
+  /** How often "started typing" is sent again while typing goes on. */
+  server_typing_started_wait_period_milliseconds?: number;
   /** What to call the topic whose name is empty. */
   realm_empty_topic_display_name?: string;
+};
+
+/** https://zulip.com/api/get-user-groups, one group. */
+export type UserGroup = {
+  id: number;
+  name: string;
+  /** Direct members; a group may also hold other groups. */
+  members: number[];
+  is_system_group: boolean;
+  deactivated?: boolean;
+};
+
+/** https://zulip.com/api/get-saved-snippets, one snippet. */
+export type SavedSnippet = {
+  id: number;
+  title: string;
+  content: string;
+  date_created: number;
+};
+
+/** https://zulip.com/api/get-custom-emoji, one emoji. */
+export type RealmEmoji = {
+  id: string;
+  name: string;
+  source_url: string;
+  deactivated: boolean;
 };
 
 /** https://zulip.com/api/get-streams, one channel. */
@@ -132,6 +172,8 @@ export type Message = {
   stream_id?: number;
   subject: string;
   flags: string[];
+  /** Seconds since the epoch; present once the content was edited. */
+  last_edit_timestamp?: number;
 };
 
 /**

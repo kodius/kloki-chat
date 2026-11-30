@@ -31,6 +31,7 @@ import { unreadThrough } from "@/features/messages/helpers/unread-through";
 import type { MessageListView } from "@/features/messages/store/message-list-view";
 import type { OutboxMessage } from "@/features/messages/store/outbox";
 import { useThemeColor } from "@/hooks/use-theme-color";
+import type { Message } from "@/lib/zulip/types";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { useMessages } from "@/lib/i18n/use-messages";
 
@@ -44,6 +45,7 @@ type Props = {
   markReadOnScroll: boolean;
   /** Room to leave under the last row, for what floats over the list. */
   bottomInset?: number;
+  onLongPressMessage?: (message: Message) => void;
 };
 
 /** A message counts as seen once at least half of it is on screen. */
@@ -64,6 +66,7 @@ export const MessageList = ({
   sentCount,
   markReadOnScroll,
   bottomInset = 0,
+  onLongPressMessage,
 }: Props) => {
   const listRef = useRef<LegendListRef>(null);
   useEffect(() => {
@@ -205,12 +208,13 @@ export const MessageList = ({
             <MessageRow
               item={item}
               onRetry={handleRetry}
+              onLongPress={onLongPressMessage}
               contentContext={contentContext}
             />
           );
       }
     },
-    [handleRetry, contentContext],
+    [handleRetry, contentContext, onLongPressMessage],
   );
 
   return (

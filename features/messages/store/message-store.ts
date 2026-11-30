@@ -18,6 +18,9 @@ export type MessagesApi = {
     localId: string;
   }) => Promise<void>;
   markMessagesRead: (messageIds: number[]) => Promise<void>;
+  /** The Markdown a message was written in. */
+  getRawContent: (messageId: number) => Promise<string>;
+  editContent: (args: { messageId: number; content: string }) => Promise<void>;
   markNarrowBatchRead: (args: {
     narrow: Narrow;
     anchor: "oldest" | number;
@@ -105,6 +108,21 @@ export class MessageStore {
     for (const view of this.views) view.handleFlagsUpdate(update);
   }
 
+  /** https://zulip.com/api/get-events#update_message */
+  handleUpdateMessageEvent(event: ZulipEvent): void {
+    for (const view of this.views) view.handleUpdateMessage(event);
+  }
+
+  /** https://zulip.com/api/get-events#delete_message */
+  handleDeleteMessageEvent(event: ZulipEvent): void {
+    const ids = Array.isArray(event.message_ids)
+      ? (event.message_ids as number[])
+      : typeof event.message_id === "number"
+        ? [event.message_id]
+        : [];
+    for (const view of this.views) view.handleDeleteMessage(ids);
+  }
+
   /** https://zulip.com/api/get-events#message */
   handleMessageEvent(event: ZulipEvent): Message | null {
     const raw = event.message as Message | undefined;
@@ -165,6 +183,19 @@ export class MessageStore {
       if (result.foundNewest || result.lastProcessedId === null) return updated;
       anchor = result.lastProcessedId;
     }
+  }
+
+  /** What to put in the compose box to edit the message. */
+  getRawContent(messageId: number): Promise<string> {
+    return this.api.getRawContent(messageId);
+  }
+
+  /**
+   * Changes what a message says. The change shows when its event arrives;
+   * rejects if the server refuses (too old to edit, say).
+   */
+  editContent(messageId: number, content: string): Promise<void> {
+    return this.api.editContent({ messageId, content });
   }
 
   async retry(localId: string): Promise<void> {

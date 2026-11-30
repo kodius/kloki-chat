@@ -33,6 +33,30 @@ export const decodeHashComponent = (value: string): string | null => {
   }
 };
 
+const HASH_REPLACEMENTS: Record<string, string> = {
+  "%": ".",
+  "!": ".21",
+  "'": ".27",
+  "(": ".28",
+  ")": ".29",
+  "*": ".2A",
+  ".": ".2E",
+};
+
+/** The web app's encoding of a part of a URL fragment: see `decodeHashComponent`. */
+export const encodeHashComponent = (value: string): string =>
+  encodeURIComponent(value).replace(
+    /[%!'()*.]/g,
+    (char) => HASH_REPLACEMENTS[char],
+  );
+
+/** The fragment of a channel's URL in the web app: `narrow/channel/12-general`. */
+export const channelLinkFragment = (channel: {
+  stream_id: number;
+  name: string;
+}): string =>
+  `narrow/channel/${channel.stream_id}-${encodeHashComponent(channel.name.replaceAll(" ", "-"))}`;
+
 const parseChannelOperand = (
   operand: string,
   context: LinkContext,
