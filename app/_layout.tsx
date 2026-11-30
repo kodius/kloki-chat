@@ -10,6 +10,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { globalStore } from "@/features/accounts/store/global-store";
 import { initHoneybadger } from "@/features/error-reporting/helpers/honeybadger";
+import { usePush } from "@/features/push/hooks/use-push";
 import { settingsStore } from "@/features/settings/store/settings-store";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { I18nProvider } from "@/lib/i18n/i18n-context";
@@ -67,6 +68,7 @@ export default function RootLayout() {
 }
 
 const RootLayoutNav = () => {
+  usePush();
   const scheme = useColorScheme();
   const background = useThemeColor("--background");
   const base = scheme === "dark" ? DarkTheme : DefaultTheme;
@@ -91,6 +93,7 @@ const RootLayoutNav = () => {
           name="kloki-login"
           options={{ headerShown: false, animation: "fade" }}
         />
+        <Stack.Screen name="guest" options={{ presentation: "modal" }} />
         <Stack.Screen
           name="account/[accountId]"
           options={{ headerShown: false, animation: "fade" }}

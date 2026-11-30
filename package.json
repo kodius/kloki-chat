@@ -1,6 +1,6 @@
 {
   "name": "kloki-chat",
-  "main": "expo-router/entry",
+  "main": "index.js",
   "version": "1.0.0",
   "scripts": {
     "start": "expo start",
@@ -12,11 +12,16 @@
     "format:check": "prettier --check .",
     "test": "node --test \"features/**/*.test.ts\" \"lib/**/*.test.ts\"",
     "check:tokens": "node scripts/check-tokens.mjs",
-    "generate:zulip": "openapi-typescript ../zulip/zerver/openapi/zulip.yaml -o ./zulip-schema.d.ts"
+    "generate:zulip": "openapi-typescript ../zulip/zerver/openapi/zulip.yaml -o ./zulip-schema.d.ts",
+    "generate:licenses": "node scripts/generate-licenses.mjs",
+    "check:licenses": "node scripts/generate-licenses.mjs --check"
   },
   "dependencies": {
     "@honeybadger-io/react-native": "^6.4.14",
     "@legendapp/list": "^3.9.2",
+    "@notifee/react-native": "^9.1.8",
+    "@react-native-firebase/app": "^25.1.0",
+    "@react-native-firebase/messaging": "^25.1.0",
     "@tanstack/react-query": "^5.108.4",
     "expo": "~57.0.31",
     "expo-build-properties": "^57.0.22",

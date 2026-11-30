@@ -1,4 +1,5 @@
 import Storage from "expo-sqlite/kv-store";
+import { Appearance } from "react-native";
 
 import {
   DEFAULT_SETTINGS,
@@ -18,11 +19,19 @@ class SettingsStore extends Notifier {
 
   async load(): Promise<void> {
     this.values = parseSettings(await Storage.getItemAsync(SETTINGS_KEY));
+    this.applyTheme();
     this.notify();
+  }
+
+  /** Makes the whole app, native parts too, take the chosen theme. */
+  private applyTheme(): void {
+    const { theme } = this.values;
+    Appearance.setColorScheme(theme === "system" ? "unspecified" : theme);
   }
 
   set<K extends keyof Settings>(key: K, value: Settings[K]): void {
     this.values = { ...this.values, [key]: value };
+    if (key === "theme") this.applyTheme();
     this.notify();
     void Storage.setItemAsync(SETTINGS_KEY, JSON.stringify(this.values));
   }

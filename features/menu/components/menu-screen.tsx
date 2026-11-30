@@ -15,17 +15,11 @@ import {
   narrowPath,
   STARRED_NARROW,
 } from "@/features/messages/helpers/narrow";
-import {
-  BROWSER_SETTINGS,
-  VIEWS_SETTINGS,
-} from "@/features/settings/helpers/narrow-settings";
-import { useSettings } from "@/features/settings/hooks/use-settings";
-import { settingsStore } from "@/features/settings/store/settings-store";
 import { UnreadBadge } from "@/features/unreads/components/unread-badge";
 import { UserAvatar } from "@/features/users/components/user-avatar";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { useMessages } from "@/lib/i18n/use-messages";
-import { chooseOption } from "@/lib/native/choose-option";
+import { openKlokiGo } from "@/lib/native/open-kloki-go";
 
 /**
  * Everything that isn't a list of conversations: who is signed in, the views
@@ -36,19 +30,6 @@ export const MenuScreen = () => {
   const router = useRouter();
   const store = usePerAccountStore();
   const globalStore = useGlobalStore();
-  const settings = useSettings();
-
-  const choose = (
-    key: "visitFirstUnread" | "markReadOnScroll",
-    title: string,
-  ) =>
-    chooseOption({
-      title,
-      message: m.menu.conversationsHint,
-      options: VIEWS_SETTINGS.map((value) => ({ label: m.menu[value], value })),
-      cancelLabel: m.channels.cancel,
-      onChoose: (value) => settingsStore.set(key, value),
-    });
 
   const signOut = () =>
     Alert.alert(m.menu.signOut, store.realmName, [
@@ -106,41 +87,21 @@ export const MenuScreen = () => {
         />
       </Section>
 
-      <Section title={m.menu.reading}>
+      <Section>
         <Row
-          label={m.menu.visitFirstUnread}
-          value={m.menu[settings.visitFirstUnread]}
-          onPress={() => choose("visitFirstUnread", m.menu.visitFirstUnread)}
-        />
-        <Row
-          label={m.menu.markReadOnScroll}
-          value={m.menu[settings.markReadOnScroll]}
-          onPress={() => choose("markReadOnScroll", m.menu.markReadOnScroll)}
-        />
-      </Section>
-
-      <Section title={m.menu.links}>
-        <Row
-          label={m.menu.browser}
-          value={m.menu[settings.browser]}
+          label={m.organizations.title}
+          value={store.realmName}
           onPress={() =>
-            chooseOption({
-              title: m.menu.browser,
-              options: BROWSER_SETTINGS.map((value) => ({
-                label: m.menu[value],
-                value,
-              })),
-              cancelLabel: m.channels.cancel,
-              onChoose: (value) => settingsStore.set("browser", value),
-            })
+            router.push(`/account/${store.accountId}/organizations`)
           }
         />
+        <Row label={m.menu.openKlokiGo} onPress={() => void openKlokiGo()} />
       </Section>
 
       <Section>
         <Row
-          label={m.menu.debug}
-          onPress={() => router.push(`/account/${store.accountId}/debug`)}
+          label={m.settings.title}
+          onPress={() => router.push(`/account/${store.accountId}/settings`)}
         />
         <Row label={m.menu.signOut} destructive onPress={signOut} />
       </Section>

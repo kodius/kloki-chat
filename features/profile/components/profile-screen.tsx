@@ -1,5 +1,5 @@
 import { Stack, useRouter } from "expo-router";
-import { Pressable, ScrollView, View } from "react-native";
+import { Alert, Pressable, ScrollView, Switch, View } from "react-native";
 
 import { _Button } from "@/components/ui/button";
 import { _Text } from "@/components/ui/text";
@@ -12,6 +12,7 @@ import {
   localTime,
   profileFieldValues,
 } from "@/features/profile/helpers/profile-fields";
+import { useRemoteSetting } from "@/features/settings/hooks/use-remote-setting";
 import { UserAvatar } from "@/features/users/components/user-avatar";
 import { interpolate } from "@/lib/i18n/interpolate";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -121,6 +122,8 @@ export const ProfileScreen = (props: { userId: number }) => {
         ) : null}
       </View>
 
+      {isSelf ? <InvisibleMode /> : null}
+
       <View className="mx-screen mt-6 overflow-hidden rounded-xl bg-card">
         <Field label={m.profile.email} text={user.email} />
         {role ? <Field label={m.profile.role} text={role} /> : null}
@@ -176,3 +179,26 @@ const Field = (props: {
     </_Text>
   </Pressable>
 );
+
+/**
+ * Whether others are shown when this user is around: a setting the server
+ * keeps, so the switch moves at once and goes back if the server refuses.
+ */
+const InvisibleMode = () => {
+  const m = useMessages();
+  const store = usePerAccountStore();
+  const [invisible, setInvisible] = useRemoteSetting({
+    serverValue: !store.presenceEnabled,
+    send: (value) => store.actions.setPresenceEnabled(!value),
+    onError: () => Alert.alert(m.settings.invisibleModeFailed),
+  });
+  return (
+    <View className="mx-screen mt-6 flex-row items-center gap-3 rounded-xl bg-card px-4 py-2.5">
+      <View className="flex-1">
+        <_Text variant="body">{m.settings.invisibleMode}</_Text>
+        <_Text variant="caption">{m.settings.invisibleModeHint}</_Text>
+      </View>
+      <Switch value={invisible} onValueChange={setInvisible} />
+    </View>
+  );
+};

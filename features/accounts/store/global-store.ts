@@ -16,13 +16,17 @@ import { notifyHoneybadger } from "@/features/error-reporting/helpers/honeybadge
 import { apiNarrow } from "@/features/messages/helpers/narrow";
 import { Outbox } from "@/features/messages/store/outbox";
 import { Notifier } from "@/lib/store/notifier";
-import { createZulipApi } from "@/lib/zulip/api-client";
+import { createZulipApi, type ZulipApi } from "@/lib/zulip/api-client";
 import {
   getStreamTopics,
   subscribe,
   unsubscribe,
 } from "@/lib/zulip/routes/channels";
-import { updatePresence, updateStatus } from "@/lib/zulip/routes/users";
+import {
+  setPresenceEnabled,
+  updatePresence,
+  updateStatus,
+} from "@/lib/zulip/routes/users";
 import { getEvents, registerQueue } from "@/lib/zulip/routes/events";
 import { fetchEmojiData, getFileTemporaryUrl } from "@/lib/zulip/routes/files";
 import {
@@ -125,7 +129,33 @@ class GlobalStore extends Notifier {
     return saved;
   }
 
+  /**
+   * A client for the account's API, for what isn't part of its live store
+   * (registering for notifications). Null when there is no such account.
+   */
+  apiFor(accountId: number): ZulipApi | null {
+    const account = this.account(accountId);
+    const apiKey = this.apiKeys.get(accountId);
+    if (!account || !apiKey) return null;
+    return createZulipApi({
+      realmUrl: account.realmUrl,
+      auth: { email: account.email, apiKey },
+    });
+  }
+
+  /**
+   * Run before an account is removed, while its key still works: the place
+   * to tell the server to stop sending it notifications. It must not keep
+   * the removal from happening, so what it throws is dropped.
+   */
+  beforeRemoveAccount: ((accountId: number) => Promise<void>) | null = null;
+
   async removeAccount(accountId: number): Promise<void> {
+    try {
+      await this.beforeRemoveAccount?.(accountId);
+    } catch {
+      // Signing out goes ahead regardless.
+    }
     this.disposeMachine(accountId);
     this.outboxes.delete(accountId);
     this.apiKeys.delete(accountId);
@@ -224,6 +254,7 @@ class GlobalStore extends Notifier {
           },
           actions: {
             setStatus: (status) => updateStatus(api, status),
+            setPresenceEnabled: (enabled) => setPresenceEnabled(api, enabled),
             addReaction: (messageId, emoji) =>
               addReaction(api, messageId, emoji),
             removeReaction: (messageId, emoji) =>

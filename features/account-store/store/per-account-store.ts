@@ -84,6 +84,7 @@ export type ActionsApi = {
     text: string;
     emoji: { name: string; code: string; reactionType: string } | null;
   }) => Promise<void>;
+  setPresenceEnabled: (enabled: boolean) => Promise<void>;
 };
 
 export type ReactionEmoji = Pick<
@@ -105,6 +106,7 @@ const OFFLINE_ACTIONS: ActionsApi = {
   sendSubmessage: offline,
   newestMessageId: offline,
   setStatus: offline,
+  setPresenceEnabled: offline,
 };
 
 /** How many events the debug log keeps. */
@@ -148,6 +150,8 @@ export class PerAccountStore extends Notifier {
   realmIconUrl: string;
   selfFullName: string;
   selfEmail: string;
+  /** Whether others are shown when this user is around. */
+  presenceEnabled: boolean;
   /** Whether a channel message must name a topic. */
   mandatoryTopics: boolean;
   /** What the topic with the empty name is called. */
@@ -222,6 +226,7 @@ export class PerAccountStore extends Notifier {
     this.selfEmail = snapshot.email;
     this.authHeaders = init.authHeaders ?? {};
     this.mandatoryTopics = snapshot.realm_mandatory_topics;
+    this.presenceEnabled = snapshot.user_settings?.presence_enabled ?? true;
     this.emptyTopicDisplayName =
       snapshot.realm_empty_topic_display_name ?? "general chat";
     this.channelsApi = init.channelsApi ?? OFFLINE_CHANNELS_API;
@@ -347,6 +352,15 @@ export class PerAccountStore extends Notifier {
       case "update_message_flags":
         this.messages.handleUpdateMessageFlagsEvent(event);
         this.unreads.handleUpdateMessageFlagsEvent(event);
+        break;
+      case "user_settings":
+        if (
+          event.op === "update" &&
+          event.property === "presence_enabled" &&
+          typeof event.value === "boolean"
+        ) {
+          this.presenceEnabled = event.value;
+        }
         break;
       case "user_status":
         this.userStatus.handleUserStatusEvent(event);

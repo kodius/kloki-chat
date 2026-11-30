@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Image, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +13,7 @@ const ICON = require("@/assets/images/icon.png");
 export const SignInScreen = () => {
   const m = useMessages();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const [opening, setOpening] = useState(false);
   const [browserFailed, setBrowserFailed] = useState(false);
 
@@ -49,9 +51,14 @@ export const SignInScreen = () => {
           {m.signIn.browserFailed}
         </_Text>
       ) : null}
-      <_Button loading={opening} onPress={handleSignIn}>
-        {m.signIn.withKloki}
-      </_Button>
+      <View className="gap-3">
+        <_Button loading={opening} onPress={handleSignIn}>
+          {m.signIn.withKloki}
+        </_Button>
+        <_Button variant="ghost" onPress={() => router.push("/guest")}>
+          {m.guest.title}
+        </_Button>
+      </View>
     </View>
   );
 };

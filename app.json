@@ -19,7 +19,12 @@
         "NSCameraUsageDescription": "By allowing camera access, you can take photos and send them in Kloki Chat messages.",
         "NSPhotoLibraryUsageDescription": "Choose photos from your library and send them in Kloki Chat messages.",
         "ITSAppUsesNonExemptEncryption": false,
-        "LSApplicationQueriesSchemes": ["klokimobile"]
+        "LSApplicationQueriesSchemes": ["klokimobile"],
+        "UIBackgroundModes": ["remote-notification"]
+      },
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "entitlements": {
+        "aps-environment": "development"
       }
     },
     "android": {
@@ -31,7 +36,9 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "konvo.kodius.com",
-      "versionCode": 120
+      "versionCode": 120,
+      "googleServicesFile": "./google-services.json",
+      "permissions": ["android.permission.POST_NOTIFICATIONS"]
     },
     "plugins": [
       [
@@ -46,6 +53,7 @@
           }
         }
       ],
+      "./plugins/with-modular-headers",
       "expo-router",
       "expo-video",
       [
@@ -280,7 +288,9 @@
       "expo-secure-store",
       "./plugins/with-gradle-daemon-jdk",
       "./plugins/with-android-signing",
-      "./plugins/with-key-window-appearance"
+      "./plugins/with-key-window-appearance",
+      "@react-native-firebase/app",
+      "./plugins/with-notifee-maven"
     ],
     "experiments": {
       "typedRoutes": true

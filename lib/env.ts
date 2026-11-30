@@ -20,3 +20,11 @@ export const HONEYBADGER_API_KEY = process.env.EXPO_PUBLIC_HONEYBADGER_API_KEY;
  */
 export const KLOKI_WEB_HOST =
   process.env.EXPO_PUBLIC_KLOKI_WEB_HOST ?? "https://kloki.app";
+
+/**
+ * Kloki's own API, which lists a person's companies and issues the token
+ * that signs in to a company's chat. Production unless the build says
+ * otherwise, as above.
+ */
+export const KLOKI_API_HOST =
+  process.env.EXPO_PUBLIC_KLOKI_API_HOST ?? "https://api.kloki.app";

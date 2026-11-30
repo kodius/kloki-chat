@@ -64,3 +64,19 @@ export const updateStatus = async (
     }),
   );
 };
+
+/**
+ * https://zulip.com/api/update-settings, for whether others see when this
+ * user is around.
+ */
+export const setPresenceEnabled = async (
+  api: ZulipApi,
+  enabled: boolean,
+): Promise<void> => {
+  await api.request("updateSettings", (init) =>
+    api.client.PATCH("/settings", {
+      ...init,
+      body: { presence_enabled: enabled },
+    }),
+  );
+};

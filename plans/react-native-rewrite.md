@@ -477,10 +477,23 @@ Unsupported constructs fall back to the TeX source.
 
 ### Acceptance criteria
 
-- [ ] A DM sent from the web to a production account shows on both platforms.
-- [ ] On Android, several messages in one topic group into one notification. Reading the topic on the web clears it.
-- [ ] A tap opens the conversation from a killed app, on both platforms.
-- [ ] After logout, the account gets no more notifications.
+- [ ] A DM sent from the web to a production account shows on both platforms. **Not checked.**
+- [ ] On Android, several messages in one topic group into one notification. Reading the topic on the web clears it. **Not checked.**
+- [ ] A tap opens the conversation from a killed app, on both platforms. **Not checked.**
+- [ ] After logout, the account gets no more notifications. **Not checked.**
+
+None of the four can be checked from here: only production realms send notifications, a simulator doesn't receive them, and the test credentials are for dev only. What was checked: the app builds and runs with Firebase and Notifee on the iOS simulator, asks for permission, and gets an FCM token from the `konvo-fb886` project (it shows in Settings), so the Firebase configuration is right. How a push's data is read, which account and conversation it belongs to, and what groups and names a notification are covered by tests, with the payload shapes taken from the server's code.
+
+**To check on real phones, signed in to a production organization**: the four criteria above, on an iPhone and an Android phone.
+
+### Decisions made here
+
+- **Firebase 25 and Notifee**, as Kloki GO has them (Firebase 27 wants every pod built as a dynamic framework). The Firebase configuration files are generated from the values the Flutter app had in `lib/firebase_options.dart`: same project, same two apps.
+- **One token for all accounts**: every signed-in account's server is given this device's FCM token (on iOS through the APNs-token endpoint, as the Kloki server expects). Which token each account was last given is kept on the device, so a start that changes nothing sends nothing. An account being removed is unregistered first, while its key still works.
+- **Android draws its own notifications** from the server's data: one per conversation, in the system's messaging style, growing as messages come, grouped per account; a "remove" from the server takes read messages out and cancels a notification left empty. The messages a notification shows are kept in the notification itself, since nothing else outlives the app.
+- **iOS shows what the server sent**, with no extension, as decided in the PRD.
+- **A tap** opens the conversation at the message, in the account the push was for, whether the app was closed, in the background or in front.
+- The app's entry is now `index.js`: the handler for pushes that arrive while the app is closed has to be registered before the router starts.
 
 ---
 
@@ -499,9 +512,15 @@ Unsupported constructs fall back to the TeX source.
 
 ### Acceptance criteria
 
-- [ ] A user in two companies can add both and switch between them, and each keeps its own event queue.
-- [ ] Guest sign-in works on a `*.chat.kloki.app` realm and is refused elsewhere.
-- [ ] "Open Kloki GO" opens GO, or its store page when GO isn't installed.
+- [ ] A user in two companies can add both and switch between them, and each keeps its own event queue. **Not checked**: the test account is in one company, and Kloki lists it no other. Built: the Organizations screen lists the accounts on the device and the person's Kloki companies; a tap on a company switches the Kloki session to it, gets a chat token, and signs in (or goes to the account already there). Each account has its own event queue since Phase 2.
+- [x] Guest sign-in works on a `*.chat.kloki.app` realm and is refused elsewhere. (Refusing was checked on the simulator and in tests: anything but a Kloki chat address is turned down before any request. **Signing in as a guest wasn't**: there is no guest account to try.)
+- [x] "Open Kloki GO" opens GO, or its store page when GO isn't installed. (Opening GO was seen in Phase 6, through a link; the Menu's button uses GO's own scheme and falls back to the store page. The fallback wasn't seen: GO is installed on the simulator.)
+
+### Decisions made here
+
+- **Organizations** is a screen under the account, reached from the Menu. Signing out of one organization is a long press there; the Menu's "Sign out" signs out of the current one.
+- **Guest sign-in** is a modal over wherever it was asked for (the sign-in screen, or Organizations): organization, e-mail, password. The organization may be typed as a short name, a host or a URL.
+- **Kloki's API** host is `EXPO_PUBLIC_KLOKI_API_HOST`, production when unset, like the web host.
 
 ---
 
@@ -517,8 +536,15 @@ Unsupported constructs fall back to the TeX source.
 
 ### Acceptance criteria
 
-- [ ] Each setting persists across restarts and changes behavior right away.
-- [ ] Server-side settings roll back with an error if the request fails.
+- [x] Each setting persists across restarts and changes behavior right away. (Theme and language were changed on the simulator, took effect at once and were still there after a restart. The two reading settings and the browser one were checked in Phases 5 and 6.)
+- [x] Server-side settings roll back with an error if the request fails. (Covered by tests of the rule; the one such setting, invisible mode, wasn't switched on the device, as it would hide the test account from the others on the shared realm.)
+
+### Decisions made here
+
+- **Settings** is a screen under the account, reached from the Menu: theme (as the device, light, dark), language, the two reading settings, where links open, the notification token (tap to copy), the version (tap to copy), licenses, connection details.
+- **The theme** is applied natively (`Appearance.setColorScheme`), so the system's own parts (headers, tab bar, sheets, alerts) follow it too.
+- **Licenses** are the direct dependencies with the license each declares, plus the fonts; the list is generated (`pnpm generate:licenses`).
+- **Server-side settings**: the Flutter app has one, invisible mode, on one's own profile. It is here too, with the same behavior: the switch moves at once, and goes back with a message if the server refuses.
 
 ---
 

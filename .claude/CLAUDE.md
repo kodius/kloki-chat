@@ -26,10 +26,10 @@ The plan is `plans/react-native-rewrite.md`, the why is `prd/react-native-rewrit
 pnpm install
 pnpm ios / pnpm android    # native build + run (expo run)
 pnpm start                 # Metro only, for an installed dev build
-pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:tokens && pnpm test
+pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:tokens && pnpm check:licenses && pnpm test
 ```
 
-Run all five before every commit.
+Run all six before every commit. After adding a dependency: `pnpm generate:licenses`.
 `ios/` and `android/` are generated (`expo prebuild`) and gitignored:
 native config goes in `app.json` or a config plugin in `plugins/`.
 If an edit doesn't show up in the running app, Metro is serving a stale file:
@@ -115,6 +115,10 @@ iOS is the reference for how it should feel; Android gets its own native equival
 - **Actions** (`store.actions`): what the user asks the server to change (react, star, mute,
   rename a topic, vote). None changes the store; the event that follows does.
   A message's actions are the `message-actions` sheet; a topic's and a channel's are `useTopicActions`.
+- **Notifications** (`features/push/`): what a push says is read by `parsePushData` (pure, tested).
+  Android draws its own (Notifee); iOS shows the server's. `usePush`, at the root, registers
+  the token and opens the conversation on a tap. Only production realms send any,
+  and simulators receive none: see the plan, Phase 12, for what is left to check on phones.
 - **Settings** (`features/settings/`): the device's own choices, in `settingsStore`
   (loaded at launch, saved on change). Read with `useSettings`.
 - **Message content** (`features/content/`): the server's HTML is parsed into a node tree

@@ -41,6 +41,8 @@ export type InitialSnapshot = {
   user_topics: UserTopic[];
   realm_mandatory_topics: boolean;
   realm_user_groups?: UserGroup[];
+  /** The user's own settings that the server keeps. */
+  user_settings?: { presence_enabled?: boolean };
   custom_profile_fields?: CustomProfileField[];
   /** Who was last seen when, by user id. */
   presences?: Record<

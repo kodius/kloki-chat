@@ -20,7 +20,17 @@ export const BROWSER_SETTINGS: readonly BrowserSetting[] = [
   "external",
 ];
 
+/** Light, dark, or whatever the device is set to. */
+export type ThemeSetting = "system" | "light" | "dark";
+
+export const THEME_SETTINGS: readonly ThemeSetting[] = [
+  "system",
+  "light",
+  "dark",
+];
+
 export type Settings = {
+  theme: ThemeSetting;
   /** Which lists open at the first unread message, not at the newest. */
   visitFirstUnread: ViewsSetting;
   /** Which lists mark messages as read as they scroll into view. */
@@ -29,6 +39,7 @@ export type Settings = {
 };
 
 export const DEFAULT_SETTINGS: Settings = {
+  theme: "system",
   visitFirstUnread: "conversations",
   markReadOnScroll: "conversations",
   browser: "inApp",
@@ -58,6 +69,7 @@ export const parseSettings = (stored: string | null): Settings => {
       ? (raw[key] as Settings[K])
       : DEFAULT_SETTINGS[key];
   return {
+    theme: pick("theme", THEME_SETTINGS),
     visitFirstUnread: pick("visitFirstUnread", VIEWS_SETTINGS),
     markReadOnScroll: pick("markReadOnScroll", VIEWS_SETTINGS),
     browser: pick("browser", BROWSER_SETTINGS),
