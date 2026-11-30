@@ -10,6 +10,8 @@ export const hr: Messages = {
     subtitle: "Chat tvog tima, uz prijavu Kloki računom.",
     withKloki: "Prijava putem Klokija",
     browserFailed: "Preglednik se nije mogao otvoriti. Pokušaj ponovno.",
+    upgraded:
+      "Kloki Chat je napravljen iznova. Prijavi se još jednom i nastavi gdje si stao.",
   },
   klokiLogin: {
     signingIn: "Prijava u tijeku…",

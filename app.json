@@ -24,7 +24,8 @@
       },
       "googleServicesFile": "./GoogleService-Info.plist",
       "entitlements": {
-        "aps-environment": "development"
+        "aps-environment": "development",
+        "com.apple.security.application-groups": ["group.com.kodius.klokichat"]
       }
     },
     "android": {

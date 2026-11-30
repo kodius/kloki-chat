@@ -13,6 +13,7 @@ import { initHoneybadger } from "@/features/error-reporting/helpers/honeybadger"
 import { usePush } from "@/features/push/hooks/use-push";
 import { useIncomingShare } from "@/features/share/hooks/use-incoming-share";
 import { settingsStore } from "@/features/settings/store/settings-store";
+import { cleanUpAfterFlutter } from "@/features/upgrade/helpers/flutter-upgrade";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { I18nProvider } from "@/lib/i18n/i18n-context";
 import { resolveInitialLocale } from "@/lib/i18n/resolve-initial-locale";
@@ -37,7 +38,9 @@ export default function RootLayout() {
     // is signed in, and how lists should open.
     Promise.all([
       resolveInitialLocale(),
-      globalStore.load(),
+      globalStore
+        .load()
+        .then(() => cleanUpAfterFlutter(globalStore.accounts.length > 0)),
       settingsStore.load(),
     ]).then(([locale]) => setInitialLocale(locale));
   }, []);

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { _Button } from "@/components/ui/button";
 import { _Text } from "@/components/ui/text";
+import { wasUpgradedFromFlutter } from "@/features/upgrade/helpers/flutter-upgrade";
 import { beginWebSignIn } from "@/features/kloki-login/helpers/web-sign-in";
 import { useMessages } from "@/lib/i18n/use-messages";
 
@@ -45,6 +46,11 @@ export const SignInScreen = () => {
         <_Text variant="muted" className="text-center">
           {m.signIn.subtitle}
         </_Text>
+        {wasUpgradedFromFlutter() ? (
+          <View className="mt-4 rounded-xl bg-card p-4">
+            <_Text className="text-center">{m.signIn.upgraded}</_Text>
+          </View>
+        ) : null}
       </View>
       {browserFailed ? (
         <_Text variant="destructive" className="mb-3 text-center">

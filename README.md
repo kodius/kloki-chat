@@ -27,6 +27,7 @@ a fork of the React Native zulip-mobile.
 * [Signing in with Kloki](docs/kloki-login.md):
   the first screen, the Kloki GO link, switching companies
 * [Push notifications](docs/push-notifications.md)
+* [Parity with the Flutter app](docs/parity.md): what is left before the cutover
 * [Releasing](docs/release.md): `scripts/deploy`, store apps, review notes
 * [Release notes](release-notes/README.md): the stores' What's New text
 * [Store screenshots](docs/store-screenshots.md)
@@ -51,15 +52,12 @@ because Konvo's App Store app was a private Custom App.
 See [docs/release.md](docs/release.md#store-apps).
 
 
-## Upstream
+## Where the behavior comes from
 
-The code still follows zulip-flutter's structure and conventions,
-and many names in it (the `zulip` package, `ZulipBinding`, …)
-are upstream's.
-Many Kloki changes carry a `Kloki` comment,
-where they would surprise someone who knows upstream.
-Upstream's own docs are at [zulip-flutter][];
-read them there when a question is about the shared code.
+The Flutter app on `master` is a fork of [zulip-flutter][],
+and `rn` was written to behave as it does:
+its logic and its test cases were the reference, none of its code was taken.
+What the two do differently is in [docs/parity.md](docs/parity.md).
 
 
 ## License

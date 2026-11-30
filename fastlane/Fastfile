@@ -1,4 +1,5 @@
 require "fileutils"
+require "json"
 require "tmpdir"
 
 # Run through `scripts/deploy`, which asks what to do and calls these lanes.
@@ -14,8 +15,8 @@ require "tmpdir"
 #
 # so what ships is always exactly what the team installed and tested.
 
-REPO_ROOT    = File.expand_path("..", __dir__)
-PUBSPEC_PATH = File.join(REPO_ROOT, "pubspec.yaml")
+REPO_ROOT     = File.expand_path("..", __dir__)
+APP_JSON_PATH = File.join(REPO_ROOT, "app.json")
 # iOS moved to a new, public App Store app; the old private (Custom App)
 # one, under konvo.kodius.com, cannot be made public. Android keeps the
 # Play listing it always had.
@@ -24,12 +25,24 @@ ANDROID_APP_ID = "konvo.kodius.com"
 IOS_APP_NAME   = "Kloki Chat – Team Chat"
 TEAM_ID      = "N53842DU2C"
 
-IOS_WORKSPACE = File.join(REPO_ROOT, "ios", "Runner.xcworkspace")
-IOS_SCHEME    = "Runner"
+# What `expo prebuild` names the project, from app.json's `name`.
+IOS_WORKSPACE = File.join(REPO_ROOT, "ios", "KlokiChat.xcworkspace")
+IOS_SCHEME    = "KlokiChat"
 IOS_IPA_DIR   = File.join(REPO_ROOT, "build", "ios", "fastlane")
 IOS_IPA_NAME  = "KlokiChat.ipa"
 
-ANDROID_AAB = File.join(REPO_ROOT, "build", "app", "outputs", "bundle", "release", "app-release.aab")
+ANDROID_DIR = File.join(REPO_ROOT, "android")
+ANDROID_AAB = File.join(ANDROID_DIR, "app", "build", "outputs", "bundle", "release", "app-release.aab")
+
+# `EXPO_PUBLIC_*` values are compiled into the bundle, and the shell wins over
+# `.env`, which on a developer's machine points at dev. A store build always
+# gets these.
+PRODUCTION_ENV = {
+  "EXPO_PUBLIC_ENVIRONMENT"    => "production",
+  "EXPO_PUBLIC_KLOKI_WEB_HOST" => "https://kloki.app",
+  "EXPO_PUBLIC_KLOKI_API_HOST" => "https://api.kloki.app",
+  "EXPO_PUBLIC_PERF_HUD"       => ""
+}.freeze
 
 RELEASE_NOTES_DIR = File.join(REPO_ROOT, "release-notes")
 
@@ -48,30 +61,62 @@ PLAY_FALLBACK_LOCALES = ["en-US", "hr"].freeze
 PLAY_HOLDING_TRACK = "internal".freeze
 
 # ─────────────────────────────────────────────────────────────────────────────
-# pubspec.yaml version: `version: 28.1.2+108`, name + build number
+# app.json: `version` is the name, and each platform has its own build number
+# (`ios.buildNumber`, `android.versionCode`)
 # ─────────────────────────────────────────────────────────────────────────────
 
-def pubspec_version
-  match = File.read(PUBSPEC_PATH).match(/^version: (\S+)\+(\d+)$/)
-  UI.user_error!("Could not parse `version: X.Y.Z+N` in pubspec.yaml") unless match
-  [match[1], match[2].to_i]
+def app_json
+  JSON.parse(File.read(APP_JSON_PATH))
 end
 
-def write_pubspec_version(name, number)
-  text = File.read(PUBSPEC_PATH)
-  File.write(PUBSPEC_PATH, text.sub(/^version: \S+$/, "version: #{name}+#{number}"))
+def app_version
+  version = app_json.dig("expo", "version")
+  UI.user_error!("Could not read expo.version in app.json") unless version.to_s.match?(/\A\d+\.\d+\.\d+\z/)
+  version
+end
+
+def app_build_number(platform)
+  expo = app_json.fetch("expo")
+  (platform == :ios ? expo.dig("ios", "buildNumber") : expo.dig("android", "versionCode")).to_i
+end
+
+# Edits the three values in place, so the rest of the file keeps its formatting.
+def write_app_version(platform, name, number)
+  text = File.read(APP_JSON_PATH)
+  edits = [[/("version":\s*)"[^"]*"/, "\\1\"#{name}\""]]
+  edits << if platform == :ios
+    [/("buildNumber":\s*)"[^"]*"/, "\\1\"#{number}\""]
+  else
+    [/("versionCode":\s*)\d+/, "\\1#{number}"]
+  end
+  edits.each do |pattern, replacement|
+    UI.user_error!("Could not find #{pattern.source} in app.json") unless text.match?(pattern)
+    text = text.sub(pattern, replacement)
+  end
+  File.write(APP_JSON_PATH, text)
 end
 
 # Both stores reject a build number they have already seen. The store is the
-# authority, but pubspec.yaml is never allowed to go backwards either: builds
-# uploaded by hand before this lane existed may be numbered from there.
-def next_build_number(store_latest)
-  _, pubspec_number = pubspec_version
-  [store_latest.to_i, pubspec_number].max + 1
+# authority, but app.json is never allowed to go backwards either: the Flutter
+# builds this app replaces were numbered up to there.
+def next_build_number(platform, store_latest)
+  [store_latest.to_i, app_build_number(platform)].max + 1
 end
 
-def flutter_build_args(version, build_number)
-  "--release --build-name=#{version} --build-number=#{build_number}"
+# Generates the native project from app.json, with the version just written.
+def prebuild(platform)
+  Dir.chdir(REPO_ROOT) do
+    sh("pnpm install --frozen-lockfile")
+    sh("npx expo prebuild --platform #{platform} --clean")
+  end
+end
+
+def with_production_env
+  saved = PRODUCTION_ENV.keys.to_h { |key| [key, ENV[key]] }
+  PRODUCTION_ENV.each { |key, value| ENV[key] = value }
+  yield
+ensure
+  saved.each { |key, value| ENV[key] = value }
 end
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -222,7 +267,7 @@ def write_play_changelogs(version, version_code, locales)
 end
 
 def lane_version(options)
-  options[:version] || pubspec_version.first
+  options[:version] || app_version
 end
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -240,35 +285,32 @@ platform :ios do
       app_identifier: IOS_APP_ID,
       initial_build_number: 0
     )
-    build_number = next_build_number(store_latest)
+    build_number = next_build_number(:ios, store_latest)
     UI.message("Version: #{version} (#{build_number})")
-    write_pubspec_version(version, build_number)
+    write_app_version(:ios, version, build_number)
 
-    # Writes Generated.xcconfig (version, build number, Dart defines) and runs
-    # `pod install`, then leaves archiving and signing to build_app.
-    Dir.chdir(REPO_ROOT) do
-      sh("flutter build ios --config-only #{flutter_build_args(version, build_number)}")
+    prebuild("ios")
+
+    # -allowProvisioningUpdates lets automatic signing create the Distribution
+    # profile. The team is app.json's `ios.appleTeamId`.
+    with_production_env do
+      build_app(
+        workspace: IOS_WORKSPACE,
+        scheme: IOS_SCHEME,
+        configuration: "Release",
+        export_method: "app-store",
+        clean: true,
+        output_directory: IOS_IPA_DIR,
+        output_name: IOS_IPA_NAME,
+        xcargs: "-allowProvisioningUpdates",
+        export_xcargs: "-allowProvisioningUpdates",
+        export_options: {
+          method: "app-store",
+          signingStyle: "automatic",
+          teamID: TEAM_ID
+        }
+      )
     end
-
-    # The team comes from ios/Flutter/Zulip.xcconfig. -allowProvisioningUpdates
-    # lets automatic signing create the Distribution profiles for Runner and the
-    # NotificationService extension.
-    build_app(
-      workspace: IOS_WORKSPACE,
-      scheme: IOS_SCHEME,
-      configuration: "Release",
-      export_method: "app-store",
-      clean: true,
-      output_directory: IOS_IPA_DIR,
-      output_name: IOS_IPA_NAME,
-      xcargs: "-allowProvisioningUpdates",
-      export_xcargs: "-allowProvisioningUpdates",
-      export_options: {
-        method: "app-store",
-        signingStyle: "automatic",
-        teamID: TEAM_ID
-      }
-    )
 
     # Free text arrives in a file, never as a lane option: fastlane splits its
     # CLI arguments on whitespace.
@@ -285,7 +327,7 @@ platform :ios do
     upload_to_testflight(testflight_opts)
 
     UI.success("Uploaded v#{version} (#{build_number}) to TestFlight")
-    UI.important("pubspec.yaml updated (version: #{version}+#{build_number}). Commit when ready.")
+    UI.important("app.json updated (version #{version}, ios.buildNumber #{build_number}). Commit when ready.")
     UI.important("Apple processes it in 10-20 min. Test it, then `scripts/deploy` -> Submit.")
   end
 
@@ -348,15 +390,27 @@ platform :android do
     json_key_file = ENV.fetch("GOOGLE_PLAY_JSON_KEY_PATH")
 
     store_latest = play_version_codes(json_key_file, ["internal", "alpha", "beta", "production"]).max || 0
-    build_number = next_build_number(store_latest)
+    build_number = next_build_number(:android, store_latest)
     UI.message("Version: #{version} (#{build_number})")
-    write_pubspec_version(version, build_number)
+    write_app_version(:android, version, build_number)
 
-    # Not --no-pub: without `pub get` a stale plugin registrant may still list
-    # dev-only plugins, and the build fails. -Psigned signs with the upload key
-    # from android/release-keystore.properties.
-    Dir.chdir(REPO_ROOT) do
-      sh("flutter build appbundle -Psigned #{flutter_build_args(version, build_number)}")
+    prebuild("android")
+
+    # Signed with the upload key named in fastlane/.env, through the signing
+    # config plugins/with-android-signing.js writes into the generated project.
+    # The keystore must live outside android/, which prebuild deletes.
+    with_production_env do
+      gradle(
+        project_dir: ANDROID_DIR,
+        task: "bundle",
+        build_type: "Release",
+        properties: {
+          "ANDROID_KEYSTORE_PATH"     => ENV.fetch("ANDROID_KEYSTORE_PATH"),
+          "ANDROID_KEYSTORE_PASSWORD" => ENV.fetch("ANDROID_KEYSTORE_PASSWORD"),
+          "ANDROID_KEY_ALIAS"         => ENV.fetch("ANDROID_KEY_ALIAS"),
+          "ANDROID_KEY_PASSWORD"      => ENV.fetch("ANDROID_KEY_PASSWORD")
+        }
+      )
     end
 
     # `version_name` names the release on the track; `submit` finds the build to
@@ -376,7 +430,7 @@ platform :android do
     )
 
     UI.success("Uploaded v#{version} (#{build_number}) to Play #{PLAY_HOLDING_TRACK}")
-    UI.important("pubspec.yaml updated (version: #{version}+#{build_number}). Commit when ready.")
+    UI.important("app.json updated (version #{version}, android.versionCode #{build_number}). Commit when ready.")
     UI.important("Test it, then `scripts/deploy` -> Submit to promote it to production.")
   end
 

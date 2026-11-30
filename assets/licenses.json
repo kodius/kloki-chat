@@ -65,6 +65,11 @@
     "license": "MIT"
   },
   {
+    "name": "expo-file-system",
+    "version": "57.0.7",
+    "license": "MIT"
+  },
+  {
     "name": "expo-font",
     "version": "57.0.4",
     "license": "MIT"

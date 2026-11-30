@@ -45,8 +45,9 @@ Android kept Konvo's Play listing.
 iOS moved to a new public app in November 2026:
 Konvo's App Store app (`konvo.kodius.com`) was a private Custom App,
 which Apple does not make public.
-The iOS app group is `group.com.kodius.klokichat`
-(`ios/Flutter/Zulip.xcconfig`, `lib/model/store.dart`).
+The iOS app group is `group.com.kodius.klokichat`.
+The Flutter app kept its database there; the React Native app has the group
+only to delete that database (`app.json`, `features/upgrade/`).
 
 Kloki GO links to the App Store app by
 `EXPO_PUBLIC_KONVO_APP_STORE_ID` in kloki-mobile.
@@ -92,8 +93,10 @@ Then delete this section.
    The App Store Connect key and Play service account
    can be the same ones kloki-mobile uses.
    Keep the `.p8` and the JSON key outside the repo.
-3. For Android, `android/release-keystore.properties`
-   and the keystore it points to.
+3. For Android, the upload keystore: its path, passwords and alias
+   go in `fastlane/.env` (`ANDROID_KEYSTORE_*`).
+   Keep the keystore outside `android/`:
+   that folder is generated, and every build deletes it.
    Neither is in the repo; ask whoever does releases.
 4. For iOS, be signed in to the Kodius team in Xcode,
    so automatic signing can create the distribution profiles.
@@ -101,26 +104,32 @@ Then delete this section.
 
 ## What a build does
 
-- reads the last build number off the store, adds 1,
-  and writes `version: <version>+<build>` to `pubspec.yaml`
-- `flutter build ios --config-only` and fastlane's `build_app`,
-  or `flutter build appbundle -Psigned`
+- reads the last build number off the store, adds 1, and writes it to `app.json`
+  (`ios.buildNumber` or `android.versionCode`), with the `version`
+- `pnpm install`, then `expo prebuild --clean` for that platform,
+  which regenerates `ios/` or `android/` from `app.json`
+- fastlane's `build_app`, or Gradle's `bundleRelease`,
+  with the production servers set whatever `.env` says
 - uploads the IPA to TestFlight, or the AAB to the internal track
-- tags the commit it built from (`v28.1.2-ios.108`) and pushes the tag;
-  Submit adds `v28.1.2` on that commit
+- tags the commit it built from (`v30.1.0-ios.121`) and pushes the tag;
+  Submit adds `v30.1.0` on that commit
 
-Commit the `pubspec.yaml` the lane changed, as `version: 28.1.2+108`.
+Commit the `app.json` the lane changed, as `version: 30.1.0`.
 
 Apple takes 10 to 20 minutes to process an iOS build
 before internal testers get it.
 
+The Honeybadger key is the one thing a build takes from the repo's `.env`
+(`EXPO_PUBLIC_HONEYBADGER_API_KEY`). Without it the app runs, and reports no crashes.
+
 
 ## Versions
 
-`version` (before the `+`) is what the stores print.
+`version` in `app.json` is what the stores print.
 The script offers the next one rather than asking you to type it,
 and refuses anything below the current value.
-The build number (after the `+`) is never typed.
+The build numbers are never typed, and each platform has its own.
+Don't edit any of the three by hand.
 
 
 ## Review notes
@@ -138,18 +147,31 @@ see [store-screenshots.md](store-screenshots.md).
 
 ## By hand
 
-If fastlane can't be used:
+If fastlane can't be used, set the version and build number in `app.json`
+(both stores reject a build number they've already seen), then:
 
 ```bash
-flutter build appbundle -Psigned   # Android
-flutter build ipa                  # iOS
+export EXPO_PUBLIC_ENVIRONMENT=production
+export EXPO_PUBLIC_KLOKI_WEB_HOST=https://kloki.app
+export EXPO_PUBLIC_KLOKI_API_HOST=https://api.kloki.app
+
+npx expo prebuild --platform android --clean
+(cd android && ./gradlew bundleRelease \
+  -PANDROID_KEYSTORE_PATH=… -PANDROID_KEYSTORE_PASSWORD=… \
+  -PANDROID_KEY_ALIAS=… -PANDROID_KEY_PASSWORD=…)
+
+npx expo prebuild --platform ios --clean
+open ios/KlokiChat.xcworkspace   # Product → Archive, then the Organizer
 ```
 
-Bump `version:` in `pubspec.yaml` first; both stores reject
-a build number they've already seen.
-Don't pass `--no-pub` to the Android build:
-without `pub get`, a stale plugin registrant
-may still list dev-only plugins, and the build fails.
+The bundle is `android/app/build/outputs/bundle/release/app-release.aab`.
 
-Then upload `build/ios/archive/Runner.xcarchive` from Xcode's Organizer,
-and `build/app/outputs/bundle/release/app-release.aab` in Play Console.
+
+## The first React Native release
+
+It installs over the Flutter app as an ordinary update,
+and everyone has to sign in once more: nothing of the old app's data is carried over.
+At its first launch the app deletes the Flutter database (it holds the old API keys)
+and says on the sign-in screen why (`features/upgrade/`).
+What the two apps do differently is listed in [parity.md](parity.md).
+Delete this section a few releases later, with `features/upgrade/`.

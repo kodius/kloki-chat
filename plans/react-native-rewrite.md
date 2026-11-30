@@ -587,8 +587,23 @@ None of the four can be checked from here: only production realms send notificat
 
 ### Acceptance criteria
 
-- [ ] The parity checklist is complete, and any waived item is approved.
-- [ ] The build installs as an update over the Flutter app on both platforms, the user lands on sign-in with the note for upgraders, and sign-in works. The Flutter database is gone afterwards.
-- [ ] Deploy runs end to end: build, then submit with release notes.
+- [ ] The parity checklist is complete, and any waived item is approved. (Written: `docs/parity.md`. Its open items wait for a decision each: fix or waive.)
+- [ ] The build installs as an update over the Flutter app on both platforms, the user lands on sign-in with the note for upgraders, and sign-in works. The Flutter database is gone afterwards. (Built. On the simulator a database file put where the Flutter app kept it was deleted at launch; an install over a real Flutter build, and the note on screen, were not tried.)
+- [ ] Deploy runs end to end: build, then submit with release notes. (Ported, never run.)
 - [ ] Honeybadger shows no new crash class during the staged rollout before going to 100%.
-- [ ] The default branch is switched and the docs describe the RN app.
+- [ ] The default branch is switched and the docs describe the RN app. (The docs do; the branch is not switched.)
+
+### Decisions made here
+
+- **The upgrade** (`features/upgrade/`): at every launch the app looks where the Flutter app kept `zulip.db` (Android: the files directory; iOS: the app group's container, and `Library/Application Support` for older builds) and deletes it with SQLite's files beside it. Having found one is remembered until someone signs in, and the sign-in screen says why they were signed out. The iOS app keeps the `group.com.kodius.klokichat` entitlement only to reach that file.
+- **Deploy** keeps the Flutter app's flow, lanes and release notes; only the build changed. The version and one build number per platform live in `app.json`, written in place by the lanes; a build is `expo prebuild --clean` and then `build_app` or Gradle. The lanes set the production hosts themselves, since `.env` on a developer's machine points at dev.
+- **The Android keystore** is named in `fastlane/.env` (`ANDROID_KEYSTORE_*`) and must live outside `android/`, which is generated now. The Flutter build read `android/release-keystore.properties`.
+- **The parity pass** was made from the code and from what each phase saw running, not as a fresh walk through both apps on two phones. `docs/parity.md` says so and lists what such a walk has to cover first.
+
+### Left for a person
+
+- A release build through `scripts/deploy`, a TestFlight and Play internal round, the staged rollout.
+- Everything under "Not checked anywhere yet" in `docs/parity.md`: Android, push on real phones, the install over the Flutter build.
+- The iOS share extension (a new bundle id and provisioning): build it or waive it.
+- The production Honeybadger key in `.env` for store builds.
+- Switching the default branch to `rn` and archiving `master`.

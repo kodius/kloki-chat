@@ -16,8 +16,13 @@ RESET="\033[0m"
 
 die() { echo -e "${RED}ERROR:${RESET} $*" >&2; exit 1; }
 
-pubspec_version_name()   { sed -nE 's/^version: ([^+]+)\+[0-9]+$/\1/p' pubspec.yaml; }
-pubspec_build_number()   { sed -nE 's/^version: [^+]+\+([0-9]+)$/\1/p' pubspec.yaml; }
+# app.json holds the version and one build number per platform; the lanes
+# write all three.
+app_version() { jq -r '.expo.version // empty' app.json; }
+app_build_number() {
+  if [[ "$1" == "ios" ]]; then jq -r '.expo.ios.buildNumber // empty' app.json
+  else jq -r '.expo.android.versionCode // empty' app.json; fi
+}
 
 VERSION_RE='^[0-9]+\.[0-9]+\.[0-9]+$'
 
@@ -123,11 +128,12 @@ trap cleanup EXIT
 
 preflight() {
   command -v fastlane >/dev/null || die "fastlane not found. brew install fastlane"
-  command -v flutter >/dev/null || die "flutter not found on PATH."
+  command -v jq >/dev/null || die "jq not found. brew install jq"
+  command -v pnpm >/dev/null || die "pnpm not found on PATH."
   [[ -f fastlane/.env ]] || die "fastlane/.env is missing. Copy fastlane/.env.example and fill it in."
   if has_platform android; then
-    [[ -f android/release-keystore.properties ]] \
-      || die "android/release-keystore.properties is missing; the Android build can't be signed."
+    grep -q '^ANDROID_KEYSTORE_PATH=.' fastlane/.env \
+      || die "ANDROID_KEYSTORE_PATH is not set in fastlane/.env; the Android build can't be signed."
   fi
 }
 
@@ -145,9 +151,9 @@ run_build() {
   fi
 
   local CURRENT_VERSION SHIPPED_VERSION=""
-  CURRENT_VERSION=$(pubspec_version_name)
+  CURRENT_VERSION=$(app_version)
   [[ "$CURRENT_VERSION" =~ $VERSION_RE ]] \
-    || die "pubspec.yaml version \"$CURRENT_VERSION\" is not X.Y.Z+N. Fix it before deploying."
+    || die "app.json version \"$CURRENT_VERSION\" is not X.Y.Z. Fix it before deploying."
 
   local NEXT_PATCH NEXT_MINOR
   NEXT_PATCH=$(bump_patch "$CURRENT_VERSION")
@@ -215,7 +221,7 @@ run_build() {
     else
       fastlane android build "version:$SHIPPED_VERSION"
     fi
-    BUILT+=("$P:$(pubspec_build_number)")
+    BUILT+=("$P:$(app_build_number "$P")")
   done
 
   echo ""
@@ -227,7 +233,7 @@ run_build() {
   done
 
   echo ""
-  echo -e "Commit the version: ${BOLD}git commit -m 'version: $SHIPPED_VERSION+$(pubspec_build_number)' pubspec.yaml${RESET}"
+  echo -e "Commit the version: ${BOLD}git commit -m 'version: $SHIPPED_VERSION' app.json${RESET}"
 
   local NOTES_PATH="release-notes/${SHIPPED_VERSION}/all.md"
   if [[ -f "$NOTES_PATH" ]]; then
@@ -247,7 +253,7 @@ run_submit() {
   preflight
 
   local CURRENT_VERSION VERSION="" V
-  CURRENT_VERSION=$(pubspec_version_name)
+  CURRENT_VERSION=$(app_version)
   local -a VERSIONS=("$CURRENT_VERSION")
   while read -r V; do
     [[ -n "$V" && "$V" != "$CURRENT_VERSION" ]] && VERSIONS+=("$V")

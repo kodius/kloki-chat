@@ -119,6 +119,9 @@ iOS is the reference for how it should feel; Android gets its own native equival
   Android draws its own (Notifee); iOS shows the server's. `usePush`, at the root, registers
   the token and opens the conversation on a tap. Only production realms send any,
   and simulators receive none: see the plan, Phase 12, for what is left to check on phones.
+- **The upgrade from the Flutter app** (`features/upgrade/`): at launch its database is deleted
+  (it holds API keys), and the sign-in screen says why the person was signed out.
+  To go a few releases after the cutover, with `docs/parity.md`.
 - **Settings** (`features/settings/`): the device's own choices, in `settingsStore`
   (loaded at launch, saved on change). Read with `useSettings`.
 - **Message content** (`features/content/`): the server's HTML is parsed into a node tree
@@ -163,7 +166,8 @@ iOS `com.kodius.klokichat` (display name "Kloki Go Chat"),
 Android `konvo.kodius.com` ("Kloki Chat"),
 URL schemes `kloki-chat`, `konvo`, `zulip`.
 Kloki GO opens `konvo://kloki-login?realm=…&token=…`.
-Versions are set by the deploy script only.
+Versions (`version`, `ios.buildNumber`, `android.versionCode` in `app.json`)
+are set by the deploy script only (`scripts/deploy`, see `docs/release.md`).
 
 ## Using Git
 

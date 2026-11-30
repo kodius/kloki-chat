@@ -8,6 +8,8 @@ export const en = {
     subtitle: "Your team's chat, signed in with your Kloki account.",
     withKloki: "Sign in through Kloki",
     browserFailed: "The browser couldn't be opened. Try again.",
+    upgraded:
+      "Kloki Chat has been rebuilt from the ground up. Sign in once more to carry on where you left off.",
   },
   klokiLogin: {
     signingIn: "Signing you in…",
