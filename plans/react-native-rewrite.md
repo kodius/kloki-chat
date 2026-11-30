@@ -297,9 +297,27 @@ Ends with a go / no-go note in the plan.
 
 ### Acceptance criteria
 
-- [ ] Images uploaded to the realm load with auth. Thumbnails are used where the server provides them.
-- [ ] The lightbox opens from the tapped image, zooms, and closes with a swipe.
-- [ ] Video plays in the lightbox.
+- [x] Images uploaded to the realm load with auth. Thumbnails are used where the server provides them. (The list draws the server's thumbnail; the lightbox loads the original, showing the thumbnail until it has it.)
+- [x] The lightbox opens from the tapped image, zooms, and closes with a swipe. (Double-tap zoom and the swipe were driven on the simulator. **Pinch was not**: nothing here can make a two-finger gesture. It sets the same scale the double tap does.)
+- [x] Video plays in the lightbox. (An uploaded video, fetched with the account's key, in the platform's own player.)
+
+### Decisions made here
+
+- **Previews in a row are one list**: a single image is drawn large, in its own shape (held to a strip if very wide or tall); several are square tiles that wrap.
+- **An image whose thumbnail the server is still making** is a placeholder with a spinner; the message event that follows brings the picture.
+- **Video**: one uploaded to the realm is a dark frame with a play button, since the server sends no picture of it, and plays full screen. One on another site (YouTube, Vimeo) is its picture, and a tap follows the link, to that site's app or the browser.
+- **Website previews** are a picture, title and description beside a bar, leading to the page.
+- **The lightbox is a route** (`lightbox`, a transparent modal that fades in), taking what to show in its query. It has only a close button; sharing, saving and copying come with the message actions of Phase 10.
+- **Zoom is written here** (pinch, double tap, drag while zoomed, drag away to close) on Gesture Handler and Reanimated: neither platform has a zoomable image view to use, and iOS's zooming scroll view has no Android counterpart.
+- **A link to an uploaded file** asks the server for its short-lived public URL and opens that as a web page, so the browser needs no sign-in.
+- `expo-video` was added, which needs a new native build.
+- The entry route now waits for the accounts to be loaded. The sign-in screen that showed twice for a signed-in user (Phase 3b, and here) was Fast Refresh replacing the account store with an empty one while files were being saved; it can't happen in a release build, but the route no longer depends on that.
+
+### Not checked
+
+- **Website previews and images in the flow of the text on screen**: the dev realm made neither from the test messages (link previews look to be off there). Both are covered by parser tests with the Flutter app's HTML.
+- **Animated images** (GIFs): none was sent.
+- **Android**, as before. The lightbox's gestures in a modal are the part most likely to differ there.
 
 ---
 

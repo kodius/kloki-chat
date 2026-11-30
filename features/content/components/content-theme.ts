@@ -41,6 +41,7 @@ export type ContentTheme = {
   tableBorder: string;
   imagePlaceholder: string;
   muted: TextStyle;
+  caption: TextStyle;
 };
 
 export const useBuildContentTheme = (
@@ -128,6 +129,7 @@ export const useBuildContentTheme = (
       tableBorder: border,
       imagePlaceholder: card,
       muted: { ...text, color: muted, fontStyle: "italic" },
+      caption: { ...text, fontSize: 14, lineHeight: 19, color: muted },
     };
   }, [
     foreground,

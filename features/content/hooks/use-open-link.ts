@@ -37,6 +37,10 @@ export const useOpenLink = (): ((href: string) => void) => {
         failed();
         return;
       }
+      const openWeb = (url: string) =>
+        settingsStore.values.browser === "inApp"
+          ? WebBrowser.openBrowserAsync(url)
+          : Linking.openURL(url);
       switch (target.kind) {
         case "narrow":
           router.push(
@@ -44,11 +48,13 @@ export const useOpenLink = (): ((href: string) => void) => {
           );
           return;
         case "web":
-          if (settingsStore.values.browser === "inApp") {
-            WebBrowser.openBrowserAsync(target.url).catch(failed);
-            return;
-          }
-          Linking.openURL(target.url).catch(failed);
+          openWeb(target.url).catch(failed);
+          return;
+        case "upload":
+          store
+            .getFileTemporaryUrl(target)
+            .then((path) => openWeb(new URL(path, store.realmUrl).toString()))
+            .catch(failed);
           return;
         default:
           Linking.openURL(target.url).catch(failed);

@@ -12,6 +12,22 @@ export type MentionTarget =
   /** Everyone in the channel, or everyone in the topic. */
   | { kind: "wildcard" };
 
+/** An image as a message carries it: what to draw, and what it stands for. */
+export type ContentImage = {
+  /**
+   * What to draw in the list: the thumbnail when the server made one. Null
+   * while the server is still making it (`loading`).
+   */
+  src: string | null;
+  /** The image itself, for opening; null if the message doesn't say. */
+  originalSrc: string | null;
+  /** Of the original, when the server says. */
+  width: number | null;
+  height: number | null;
+  loading: boolean;
+  animated: boolean;
+};
+
 export type InlineNode =
   | { kind: "text"; text: string }
   | { kind: "lineBreak" }
@@ -32,6 +48,7 @@ export type InlineNode =
   /** A moment, to show in the reader's own time zone. `datetime` is ISO, UTC. */
   | { kind: "globalTime"; datetime: string }
   | { kind: "mathInline"; tex: string }
+  | { kind: "inlineImage"; image: ContentImage; alt: string | null }
   | { kind: "unimplementedInline"; text: string };
 
 /** `token` is the Pygments class of the span (`k`, `s`, `nf`…), if it has one. */
@@ -50,14 +67,18 @@ export type BlockNode =
   | { kind: "spoiler"; header: BlockNode[]; content: BlockNode[] }
   | { kind: "codeBlock"; language: string | null; spans: CodeSpan[] }
   | { kind: "mathBlock"; tex: string }
+  /** One image preview, or several that came one after another. */
+  | { kind: "imageList"; images: ContentImage[] }
+  /** A video uploaded to the realm. */
+  | { kind: "video"; src: string; title: string | null }
+  /** A video on another site (YouTube, Vimeo), as a picture leading to it. */
+  | { kind: "embedVideo"; href: string; previewSrc: string }
   | {
-      kind: "image";
-      /** The full image, for opening. */
+      kind: "websitePreview";
       href: string;
-      /** What to draw in the list: the thumbnail when the server made one. */
-      src: string;
-      width: number | null;
-      height: number | null;
+      imageSrc: string;
+      title: string | null;
+      description: string | null;
     }
   | { kind: "rule" }
   | { kind: "table"; rows: { header: boolean; cells: TableCell[] }[] }

@@ -95,6 +95,14 @@ export class PerAccountStore extends Notifier {
   readonly unreads: Unreads;
   readonly topics: Topics;
   readonly channelsApi: ChannelsApi;
+  /**
+   * A short-lived URL, relative to the realm, at which an uploaded file can
+   * be had without the account.
+   */
+  readonly getFileTemporaryUrl: (file: {
+    realmId: number;
+    filename: string;
+  }) => Promise<string>;
 
   constructor(init: {
     accountId: number;
@@ -102,6 +110,7 @@ export class PerAccountStore extends Notifier {
     snapshot: InitialSnapshot;
     messagesApi?: MessagesApi;
     channelsApi?: ChannelsApi;
+    getFileTemporaryUrl?: PerAccountStore["getFileTemporaryUrl"];
     outbox?: Outbox;
     authHeaders?: Record<string, string>;
   }) {
@@ -125,6 +134,8 @@ export class PerAccountStore extends Notifier {
     this.emptyTopicDisplayName =
       snapshot.realm_empty_topic_display_name ?? "general chat";
     this.channelsApi = init.channelsApi ?? OFFLINE_CHANNELS_API;
+    this.getFileTemporaryUrl =
+      init.getFileTemporaryUrl ?? (() => Promise.reject(new Error("offline")));
 
     this.channels = new ChannelStore(snapshot);
     this.unreads = new Unreads({

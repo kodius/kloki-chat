@@ -15,10 +15,23 @@ export type LinkTarget =
    * that is installed (GO claims these links) and in the browser otherwise.
    */
   | { kind: "kloki"; url: string }
+  /**
+   * A file uploaded to the realm. It needs the account to fetch, so the
+   * server is asked for a short-lived URL that doesn't, to open as a web page.
+   */
+  | { kind: "upload"; realmId: number; filename: string }
   /** A web page: opened per the user's browser setting. */
   | { kind: "web"; url: string }
   /** Anything else with a scheme (`mailto:`, `tel:`): the system's business. */
   | { kind: "system"; url: string };
+
+const originOf = (url: string): string | null => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+};
 
 /**
  * Where a link in a message leads. `href` is as the server wrote it, maybe
@@ -36,6 +49,13 @@ export const classifyLink = (
   }
   const narrowLink = parseNarrowLink(url, context);
   if (narrowLink) return { kind: "narrow", ...narrowLink };
+  const upload =
+    url.origin === originOf(context.realmUrl)
+      ? /^\/user_uploads\/(\d+)\/(.+)$/.exec(url.pathname)
+      : null;
+  if (upload) {
+    return { kind: "upload", realmId: Number(upload[1]), filename: upload[2] };
+  }
   if (url.protocol === "https:" && KLOKI_WEB_HOSTS.has(url.hostname)) {
     return { kind: "kloki", url: url.toString() };
   }

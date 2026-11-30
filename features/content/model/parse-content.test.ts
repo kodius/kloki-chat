@@ -110,24 +110,6 @@ test("quote, lists, heading, rule", () => {
   assert.equal(ol.kind === "list" && ol.ordered && ol.start, 3);
 });
 
-test("image preview with thumbnail and size", () => {
-  assert.deepEqual(
-    parseContent(
-      '<div class="message_inline_image"><a href="/user_uploads/2/ab/seed.png" title="seed.png">' +
-        '<img data-original-dimensions="1200x800" src="/user_uploads/thumbnail/2/ab/seed.png/840x560.webp"></a></div>',
-    ),
-    [
-      {
-        kind: "image",
-        href: "/user_uploads/2/ab/seed.png",
-        src: "/user_uploads/thumbnail/2/ab/seed.png/840x560.webp",
-        width: 1200,
-        height: 800,
-      },
-    ],
-  );
-});
-
 test("table", () => {
   const [table] = parseContent(
     "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table>",
@@ -674,4 +656,287 @@ test("a line break in the HTML itself is only white space", () => {
       children: [text("four ")],
     }),
   ]);
+});
+
+describe("image previews", () => {
+  const image = (fields: Record<string, unknown>) => ({
+    src: null,
+    originalSrc: null,
+    width: null,
+    height: null,
+    loading: false,
+    animated: false,
+    ...fields,
+  });
+
+  test("one, with the server's thumbnail and the original's size", () => {
+    assert.deepEqual(
+      parseContent(
+        '<div class="message_inline_image">' +
+          '<a href="/user_uploads/2/ce/nvoNL2LaZOciwGZ-FYagddtK/image.jpg" title="image.jpg">' +
+          '<img data-original-dimensions="6000x4000" src="/user_uploads/thumbnail/2/ce/nvoNL2LaZOciwGZ-FYagddtK/image.jpg/840x560.webp"></a></div>',
+      ),
+      [
+        {
+          kind: "imageList",
+          images: [
+            image({
+              src: "/user_uploads/thumbnail/2/ce/nvoNL2LaZOciwGZ-FYagddtK/image.jpg/840x560.webp",
+              originalSrc:
+                "/user_uploads/2/ce/nvoNL2LaZOciwGZ-FYagddtK/image.jpg",
+              width: 6000,
+              height: 4000,
+            }),
+          ],
+        },
+      ],
+    );
+  });
+
+  test("one without a thumbnail, from another site", () => {
+    const url =
+      "https://chat.zulip.org/user_avatars/2/realm/icon.png?version=3";
+    assert.deepEqual(
+      parseContent(
+        `<div class="message_inline_image"><a href="${url}"><img src="${url}"></a></div>`,
+      ),
+      [{ kind: "imageList", images: [image({ src: url, originalSrc: url })] }],
+    );
+  });
+
+  test("one still being made: no picture yet, with or without its size", () => {
+    assert.deepEqual(
+      parseContent(
+        '<div class="message_inline_image">' +
+          '<a href="/user_uploads/path/to/example.png" title="example.png">' +
+          '<img class="image-loading-placeholder" ' +
+          'data-original-dimensions="1920x1080" ' +
+          'data-original-content-type="image/png" ' +
+          'src="/static/images/loading/loader-black.svg"></a></div>' +
+          '<div class="message_inline_image">' +
+          '<a href="/user_uploads/2/c3/wb9FXk8Ej6qIc28aWKcqUogD/image.jpg" title="image.jpg">' +
+          '<img class="image-loading-placeholder" src="/static/images/loading/loader-black.svg"></a></div>',
+      ),
+      [
+        {
+          kind: "imageList",
+          images: [
+            image({
+              originalSrc: "/user_uploads/path/to/example.png",
+              width: 1920,
+              height: 1080,
+              loading: true,
+            }),
+            image({
+              originalSrc:
+                "/user_uploads/2/c3/wb9FXk8Ej6qIc28aWKcqUogD/image.jpg",
+              loading: true,
+            }),
+          ],
+        },
+      ],
+    );
+  });
+
+  test("several in a row are one list, after the paragraph that links them", () => {
+    const blocks = parseContent(
+      "<p>" +
+        '<a href="/user_uploads/2/9b/WkDt2Qsy79iwf3sM9EMp9fYL/image.jpg">image.jpg</a><br/>\n' +
+        '<a href="/user_uploads/2/70/pVeI52TwFUEoFE2qT_u9AMCO/image2.jpg">image2.jpg</a></p>\n' +
+        '<div class="message_inline_image">' +
+        '<a href="/user_uploads/2/9b/WkDt2Qsy79iwf3sM9EMp9fYL/image.jpg" title="image.jpg">' +
+        '<img src="/user_uploads/thumbnail/2/9b/WkDt2Qsy79iwf3sM9EMp9fYL/image.jpg/840x560.webp"/></a></div>' +
+        '<div class="message_inline_image">' +
+        '<a href="/user_uploads/2/70/pVeI52TwFUEoFE2qT_u9AMCO/image2.jpg" title="image2.jpg">' +
+        '<img src="/user_uploads/thumbnail/2/70/pVeI52TwFUEoFE2qT_u9AMCO/image2.jpg/840x560.webp"/></a></div>',
+    );
+    assert.deepEqual(
+      blocks.map((block) =>
+        block.kind === "imageList" ? block.images.length : block.kind,
+      ),
+      ["paragraph", 2],
+    );
+  });
+
+  test("content between two previews makes two lists", () => {
+    const one =
+      '<div class="message_inline_image"><a href="https://x.hr/a.png"><img src="https://x.hr/a.png"></a></div>';
+    assert.deepEqual(
+      parseContent(`${one}${one}<p>more content</p>${one}`).map((block) =>
+        block.kind === "imageList" ? block.images.length : block.kind,
+      ),
+      [2, "paragraph", 1],
+    );
+  });
+
+  test("in a list item, after its text", () => {
+    const [list] = parseContent(
+      "<ul>\n<li>" +
+        '<a href="https://chat.zulip.org/user_avatars/2/realm/icon.png">icon.png</a> ' +
+        '<div class="message_inline_image">' +
+        '<a href="https://chat.zulip.org/user_avatars/2/realm/icon.png" title="icon.png">' +
+        '<img src="https://chat.zulip.org/user_avatars/2/realm/icon.png"></a></div></li>\n</ul>',
+    );
+    assert.deepEqual(
+      list.kind === "list" && list.items[0].map((block) => block.kind),
+      ["paragraph", "imageList"],
+    );
+  });
+
+  test("a preview that isn't a link around one image is shown as its text", () => {
+    assert.deepEqual(
+      parseContent('<div class="message_inline_image"><p>odd</p></div>'),
+      [{ kind: "unimplementedBlock", text: "odd" }],
+    );
+  });
+
+  test("an image in the flow of the text, plain and animated", () => {
+    assert.deepEqual(
+      inline(
+        '<p><img alt="2451eb2d.gif" class="inline-image" ' +
+          'data-animated="true" ' +
+          'data-original-content-type="image/gif" ' +
+          'data-original-dimensions="64x64" ' +
+          'data-original-src="/user_uploads/2/1a/igMNAkwVOP7NLJy-Hye6WiKP/2451eb2d.gif" ' +
+          'src="/user_uploads/thumbnail/2/1a/igMNAkwVOP7NLJy-Hye6WiKP/2451eb2d.gif/840x560-anim.webp"></p>',
+      ),
+      {
+        kind: "inlineImage",
+        alt: "2451eb2d.gif",
+        image: image({
+          src: "/user_uploads/thumbnail/2/1a/igMNAkwVOP7NLJy-Hye6WiKP/2451eb2d.gif/840x560-anim.webp",
+          originalSrc:
+            "/user_uploads/2/1a/igMNAkwVOP7NLJy-Hye6WiKP/2451eb2d.gif",
+          width: 64,
+          height: 64,
+          animated: true,
+        }),
+      },
+    );
+  });
+
+  test("an image in the text still being made, in either class order", () => {
+    for (const cls of [
+      "inline-image image-loading-placeholder",
+      "image-loading-placeholder inline-image",
+    ]) {
+      const node = inline(
+        `<p><img alt="example image" class="${cls}" ` +
+          'data-original-dimensions="1050x700" ' +
+          'data-original-src="/user_uploads/path/to/example.png" ' +
+          'src="/path/to/spinner.png"></p>',
+      );
+      assert.deepEqual(
+        node.kind === "inlineImage" && [node.image.loading, node.image.src],
+        [true, null],
+      );
+    }
+  });
+});
+
+describe("videos", () => {
+  test("uploaded to the realm", () => {
+    assert.deepEqual(
+      parseContent(
+        "<p>" +
+          '<a href="/user_uploads/2/78/_KoRecCHZTFrVtyTKCkIh5Hq/Big-Buck-Bunny.webm">Big-Buck-Bunny.webm</a>' +
+          "</p>\n" +
+          '<div class="message_inline_image message_inline_video">' +
+          '<a href="/user_uploads/2/78/_KoRecCHZTFrVtyTKCkIh5Hq/Big-Buck-Bunny.webm" title="Big-Buck-Bunny.webm">' +
+          '<video preload="metadata" src="/user_uploads/2/78/_KoRecCHZTFrVtyTKCkIh5Hq/Big-Buck-Bunny.webm"></video></a></div>',
+      )[1],
+      {
+        kind: "video",
+        src: "/user_uploads/2/78/_KoRecCHZTFrVtyTKCkIh5Hq/Big-Buck-Bunny.webm",
+        title: "Big-Buck-Bunny.webm",
+      },
+    );
+  });
+
+  test("on YouTube, in either class order", () => {
+    for (const cls of [
+      "youtube-video message_inline_image",
+      "message_inline_image youtube-video",
+    ]) {
+      assert.deepEqual(
+        parseContent(
+          `<div class="${cls}">` +
+            '<a data-id="aqz-KE-bpKQ" href="https://www.youtube.com/watch?v=aqz-KE-bpKQ">' +
+            '<img src="/external_content/ecb96e8f884f481c4bc0179287a44ab9014aa78f/68747470"></a></div>',
+        ),
+        [
+          {
+            kind: "embedVideo",
+            href: "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+            previewSrc:
+              "/external_content/ecb96e8f884f481c4bc0179287a44ab9014aa78f/68747470",
+          },
+        ],
+      );
+    }
+  });
+});
+
+describe("website previews", () => {
+  const href = "https://pub-14f7b5e1308d42b69c4a46608442a50c.r2.dev/page.html";
+  const picture = "https://uploads.zulipusercontent.net/98fe/6874";
+  const embed = (
+    data: string,
+    style = `background-image: url(&quot;${picture}&quot;)`,
+  ) =>
+    '<div class="message_embed">' +
+    `<a class="message_embed_image" href="${href}" style="${style}"></a>` +
+    `<div class="data-container">${data}</div></div>`;
+
+  test("with a title and a description", () => {
+    assert.deepEqual(
+      parseContent(
+        embed(
+          `<div class="message_embed_title"><a href="${href}" title="Zulip — organized team chat">Zulip — organized team chat</a></div>` +
+            '<div class="message_embed_description">Zulip is an organized team chat app for distributed teams of all sizes.</div>',
+        ),
+      ),
+      [
+        {
+          kind: "websitePreview",
+          href,
+          imageSrc: picture,
+          title: "Zulip — organized team chat",
+          description:
+            "Zulip is an organized team chat app for distributed teams of all sizes.",
+        },
+      ],
+    );
+  });
+
+  test("with neither", () => {
+    assert.deepEqual(parseContent(embed("")), [
+      {
+        kind: "websitePreview",
+        href,
+        imageSrc: picture,
+        title: null,
+        description: null,
+      },
+    ]);
+  });
+
+  test("the picture's URL unquoted, as old messages have it", () => {
+    const [preview] = parseContent(
+      embed("", "background-image: url(https://youtube.com/yts/img/yt.png)"),
+    );
+    assert.equal(
+      preview.kind === "websitePreview" && preview.imageSrc,
+      "https://youtube.com/yts/img/yt.png",
+    );
+  });
+
+  test("without a picture it is shown as its text", () => {
+    assert.deepEqual(
+      parseContent(
+        '<div class="message_embed"><div class="data-container"><div class="message_embed_title">T</div></div></div>',
+      ),
+      [{ kind: "unimplementedBlock", text: "T" }],
+    );
+  });
 });

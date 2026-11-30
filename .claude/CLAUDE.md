@@ -118,6 +118,8 @@ iOS is the reference for how it should feel; Android gets its own native equival
   A new kind of content is a node in `nodes.ts`, a case in the parser with a test
   (take the HTML from the Flutter app's `test/model/content_test.dart`), and a case in the renderer.
   Where a link leads is decided by `classifyLink` (pure, tested) and acted on by `useOpenLink`.
+  Pictures and video are in `media.tsx`; a file of the realm is fetched with the account's key
+  (`sourceFor`), and a tap opens the `lightbox` route (`features/lightbox/`).
 - **Routes**: an account's screens live under `app/account/[accountId]/`,
   whose layout provides the store (`usePerAccountStore`).
   `(tabs)/` is the native tab bar, each tab a stack with the native large title
@@ -136,7 +138,8 @@ Example server data (users, snapshot, messages) is in `lib/test/example-data.ts`
 add builders there rather than writing objects out in tests.
 `scripts/dev/seed-messages.mjs` fills a dev account with a long, varied conversation,
 `scripts/dev/seed-channels.mjs` its channel with topics of every kind,
-`scripts/dev/seed-content.mjs` one message per kind of formatting.
+`scripts/dev/seed-content.mjs` one message per kind of formatting,
+`scripts/dev/seed-media.mjs` pictures, a video and previewed links.
 The dev realm is shared with real people: a script must never mention anyone
 but the account itself, and should write to the DM with oneself where it can.
 

@@ -4,29 +4,28 @@ import { memo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import {
+  EmbedVideo,
+  ImageList,
+  InlineImage,
+  sourceFor,
+  VideoPreview,
+  WebsitePreview,
+  type MediaContext,
+} from "@/features/content/components/media";
+import {
   useContentTheme,
   type ContentTheme,
 } from "@/features/content/components/content-theme";
 import type { BlockNode, InlineNode } from "@/features/content/model/nodes";
 
-/** What an image is drawn inside, whatever its own size. */
-const IMAGE_MAX_WIDTH = 260;
-const IMAGE_MAX_HEIGHT = 200;
 const EMOJI_IMAGE_SIZE = 20;
 
-export type ContentContext = {
-  /** Makes a path from the server absolute. */
-  resolveUrl: (url: string) => string;
-  /** Follows a link, as the server wrote it. */
-  openLink: (href: string) => void;
+export type ContentContext = MediaContext & {
   selfUserId: number;
   /** A moment (ISO, UTC) in the reader's time zone and language. */
   formatDateTime: (iso: string) => string;
   /** What a spoiler without a header of its own is called. */
   spoilerLabel: string;
-  /** Headers that let the realm's own files through. */
-  imageHeaders: Record<string, string>;
-  realmUrl: string;
 };
 
 type Props = { nodes: BlockNode[]; context: ContentContext };
@@ -126,30 +125,14 @@ const Block = ({ node, theme, context }: BlockProps) => {
           </Text>
         </ScrollView>
       );
-    case "image": {
-      // Sized before it loads, so the row never changes height under the list.
-      const ratio =
-        node.width && node.height ? node.width / node.height : 4 / 3;
-      const width = Math.min(IMAGE_MAX_WIDTH, IMAGE_MAX_HEIGHT * ratio);
-      const uri = context.resolveUrl(node.src);
-      return (
-        <Image
-          source={{
-            uri,
-            headers: uri.startsWith(context.realmUrl)
-              ? context.imageHeaders
-              : undefined,
-          }}
-          contentFit="cover"
-          style={{
-            width,
-            height: width / ratio,
-            borderRadius: 8,
-            backgroundColor: theme.imagePlaceholder,
-          }}
-        />
-      );
-    }
+    case "imageList":
+      return <ImageList node={node} theme={theme} context={context} />;
+    case "video":
+      return <VideoPreview node={node} theme={theme} context={context} />;
+    case "embedVideo":
+      return <EmbedVideo node={node} theme={theme} context={context} />;
+    case "websitePreview":
+      return <WebsitePreview node={node} theme={theme} context={context} />;
     case "rule":
       return <View style={theme.rule} />;
     case "table": {
@@ -291,14 +274,20 @@ const renderInline = (
       );
     case "unicodeEmoji":
       return node.emoji;
+    case "inlineImage":
+      return (
+        <InlineImage
+          key={key}
+          image={node.image}
+          theme={theme}
+          context={context}
+        />
+      );
     case "imageEmoji":
       return (
         <Image
           key={key}
-          source={{
-            uri: context.resolveUrl(node.src),
-            headers: context.imageHeaders,
-          }}
+          source={sourceFor(node.src, context)}
           style={{ width: EMOJI_IMAGE_SIZE, height: EMOJI_IMAGE_SIZE }}
         />
       );

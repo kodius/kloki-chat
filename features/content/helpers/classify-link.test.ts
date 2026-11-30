@@ -142,10 +142,33 @@ describe("other links", () => {
   });
 
   test("a relative link is the realm's", () => {
-    assert.deepEqual(classifyLink("/user_uploads/2/ab/file.pdf", context), {
+    assert.deepEqual(classifyLink("/help/", context), {
       kind: "web",
-      url: `${REALM}/user_uploads/2/ab/file.pdf`,
+      url: `${REALM}/help/`,
     });
+  });
+
+  test("an uploaded file, by the realm's id and the file's path", () => {
+    const expected = {
+      kind: "upload",
+      realmId: 2,
+      filename: "ab/my%20file.pdf",
+    };
+    assert.deepEqual(
+      classifyLink("/user_uploads/2/ab/my%20file.pdf", context),
+      expected,
+    );
+    assert.deepEqual(
+      classifyLink(`${REALM}/user_uploads/2/ab/my%20file.pdf`, context),
+      expected,
+    );
+    // Not an upload: another server's, and the listing itself.
+    assert.equal(
+      classifyLink("https://chat.zulip.org/user_uploads/2/ab/f.pdf", context)
+        ?.kind,
+      "web",
+    );
+    assert.equal(classifyLink("/user_uploads/", context)?.kind, "web");
   });
 
   test("other schemes are the system's", () => {

@@ -3,6 +3,7 @@ import { parseDocument } from "htmlparser2";
 import type {
   BlockNode,
   CodeSpan,
+  ContentImage,
   InlineNode,
   MentionTarget,
   TableCell,
@@ -170,6 +171,13 @@ const parseInline = (node: Dom): InlineNode[] => {
       if (hasClass(node, "emoji") && src !== undefined && alt !== undefined) {
         return [{ kind: "imageEmoji", src, alt }];
       }
+      if (hasClass(node, "inline-image")) {
+        const image = parseImg(
+          node,
+          node.attribs?.["data-original-src"] ?? null,
+        );
+        if (image) return [{ kind: "inlineImage", image, alt: alt ?? null }];
+      }
       break;
     }
     case "time": {
@@ -241,19 +249,98 @@ const parseCodeBlock = (node: Dom): BlockNode | null => {
   };
 };
 
-const parseImage = (node: Dom): BlockNode | null => {
-  const link = (node.children ?? []).find((child) => isTag(child, "a"));
-  const image = (link?.children ?? []).find((child) => isTag(child, "img"));
-  if (!link || !image) return null;
+/** An `<img>` of an upload: the thumbnail, and what it is a thumbnail of. */
+const parseImg = (
+  img: Dom,
+  originalSrc: string | null,
+): ContentImage | null => {
+  const loading = hasClass(img, "image-loading-placeholder");
+  const src = img.attribs?.src;
+  if (src === undefined) return null;
   const size = /^(\d+)x(\d+)$/.exec(
-    image.attribs?.["data-original-dimensions"] ?? "",
+    img.attribs?.["data-original-dimensions"] ?? "",
   );
   return {
-    kind: "image",
-    href: link.attribs?.href ?? "",
-    src: image.attribs?.src ?? "",
+    // While loading, `src` is a spinner picture of the web app's.
+    src: loading ? null : src,
+    originalSrc,
     width: size ? Number(size[1]) : null,
     height: size ? Number(size[2]) : null,
+    loading,
+    animated: img.attribs?.["data-animated"] === "true",
+  };
+};
+
+/** The `<a>` a preview `<div>` wraps, and the one element inside it. */
+const linkAndChild = (
+  node: Dom,
+  childName: string,
+): { link: Dom; child: Dom } | null => {
+  const elements = (node.children ?? []).filter((child) => isTag(child));
+  const [link] = elements;
+  if (elements.length !== 1 || !isTag(link, "a")) return null;
+  const inside = (link.children ?? []).filter((child) => isTag(child));
+  const [child] = inside;
+  if (inside.length !== 1 || !isTag(child, childName)) return null;
+  return { link, child };
+};
+
+/** `div.message_inline_image`, in its three forms. */
+const parseMediaPreview = (node: Dom): BlockNode | null => {
+  const own = classes(node);
+  if (own.length === 1) {
+    const parts = linkAndChild(node, "img");
+    const image =
+      parts && parseImg(parts.child, parts.link.attribs?.href ?? null);
+    return image ? { kind: "imageList", images: [image] } : null;
+  }
+  if (own.length !== 2) return null;
+  if (own.includes("message_inline_video")) {
+    const src = linkAndChild(node, "video")?.child.attribs?.src;
+    if (src === undefined) return null;
+    return {
+      kind: "video",
+      src,
+      title: linkAndChild(node, "video")?.link.attribs?.title ?? null,
+    };
+  }
+  if (own.includes("youtube-video") || own.includes("embed-video")) {
+    const parts = linkAndChild(node, "img");
+    const href = parts?.link.attribs?.href;
+    const previewSrc = parts?.child.attribs?.src;
+    if (href === undefined || previewSrc === undefined) return null;
+    return { kind: "embedVideo", href, previewSrc };
+  }
+  return null;
+};
+
+const BACKGROUND_IMAGE = /background-image: url\(("?)(.+?)\1\)/;
+
+/** `div.message_embed`: a link's picture, title and description. */
+const parseWebsitePreview = (node: Dom): BlockNode | null => {
+  const elements = (node.children ?? []).filter((child) => isTag(child));
+  const [image, data] = elements;
+  if (
+    elements.length !== 2 ||
+    !isTag(image, "a") ||
+    !hasClass(image, "message_embed_image") ||
+    !hasClass(data, "data-container")
+  ) {
+    return null;
+  }
+  const href = image.attribs?.href;
+  const imageSrc = BACKGROUND_IMAGE.exec(image.attribs?.style ?? "")?.[2];
+  if (href === undefined || imageSrc === undefined) return null;
+  const part = (name: string): string | null => {
+    const found = (data.children ?? []).find((child) => hasClass(child, name));
+    return found ? textOf(found).trim() || null : null;
+  };
+  return {
+    kind: "websitePreview",
+    href,
+    imageSrc,
+    title: part("message_embed_title"),
+    description: part("message_embed_description"),
   };
 };
 
@@ -409,11 +496,10 @@ const parseBlock = (node: Dom): BlockNode[] => {
         parsed = parseCodeBlock(node);
       } else if (hasClass(node, "spoiler-block")) {
         parsed = parseSpoiler(node);
-      } else if (
-        hasClass(node, "message_inline_image") &&
-        classes(node).length === 1
-      ) {
-        parsed = parseImage(node);
+      } else if (hasClass(node, "message_inline_image")) {
+        parsed = parseMediaPreview(node);
+      } else if (hasClass(node, "message_embed")) {
+        parsed = parseWebsitePreview(node);
       }
       if (parsed) return [parsed];
       break;
@@ -456,8 +542,22 @@ const parseBlocks = (nodes: Dom[]): BlockNode[] => {
   for (const node of nodes) {
     if (node.type !== "text" && !isTag(node)) continue;
     if (isBlock(node)) {
+      const blank = run.every((other) => textOf(other).trim() === "");
       flush();
-      blocks.push(...parseBlock(node));
+      for (const block of parseBlock(node)) {
+        // Previews that follow one another, with nothing between, are one
+        // list, laid out together.
+        const previous = blocks[blocks.length - 1];
+        if (
+          block.kind === "imageList" &&
+          previous?.kind === "imageList" &&
+          blank
+        ) {
+          previous.images.push(...block.images);
+        } else {
+          blocks.push(block);
+        }
+      }
     } else {
       run.push(node);
     }

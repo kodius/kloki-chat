@@ -21,6 +21,7 @@ import {
   unsubscribe,
 } from "@/lib/zulip/routes/channels";
 import { getEvents, registerQueue } from "@/lib/zulip/routes/events";
+import { getFileTemporaryUrl } from "@/lib/zulip/routes/files";
 import {
   getMessages,
   markMessagesRead,
@@ -188,6 +189,7 @@ class GlobalStore extends Notifier {
             subscribe: (name) => subscribe(api, name),
             unsubscribe: (name) => unsubscribe(api, name),
           },
+          getFileTemporaryUrl: (file) => getFileTemporaryUrl(api, file),
           authHeaders: { Authorization: api.authorization ?? "" },
         });
       },

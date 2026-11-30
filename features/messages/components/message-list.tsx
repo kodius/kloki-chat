@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import {
   LegendList,
   type LegendListRef,
@@ -14,6 +15,7 @@ import {
 } from "@/features/content/components/content-theme";
 import type { ContentContext } from "@/features/content/components/message-content";
 import { useOpenLink } from "@/features/content/hooks/use-open-link";
+import { lightboxQuery } from "@/features/lightbox/helpers/lightbox-params";
 import { DateRow } from "@/features/messages/components/date-row";
 import { MarkAsReadButton } from "@/features/messages/components/mark-as-read-button";
 import { MessageRow } from "@/features/messages/components/message-row";
@@ -123,6 +125,7 @@ export const MessageList = ({
   }
 
   const openLink = useOpenLink();
+  const router = useRouter();
   const { locale } = useLocale();
   const contentContext = useMemo<ContentContext>(
     () => ({
@@ -130,6 +133,11 @@ export const MessageList = ({
       imageHeaders: store.authHeaders,
       selfUserId: store.selfUserId,
       openLink,
+      openMedia: (media) =>
+        router.push({
+          pathname: "/account/[accountId]/lightbox",
+          params: { accountId: store.accountId, ...lightboxQuery(media) },
+        }),
       formatDateTime: (iso) => formatDateTime(iso, locale),
       spoilerLabel: m.content.spoiler,
       resolveUrl: (url) => {
@@ -144,6 +152,8 @@ export const MessageList = ({
       store.realmUrl,
       store.authHeaders,
       store.selfUserId,
+      store.accountId,
+      router,
       openLink,
       locale,
       m.content.spoiler,
