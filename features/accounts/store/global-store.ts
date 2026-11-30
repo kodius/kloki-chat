@@ -24,6 +24,7 @@ import { getEvents, registerQueue } from "@/lib/zulip/routes/events";
 import {
   getMessages,
   markMessagesRead,
+  markNarrowBatchRead,
   sendChannelMessage,
   sendDirectMessage,
 } from "@/lib/zulip/routes/messages";
@@ -171,6 +172,16 @@ class GlobalStore extends Notifier {
                     topic: narrow.topic,
                   }),
             markMessagesRead: (ids) => markMessagesRead(api, ids),
+            // Only unread messages: an index the server has, which matters
+            // in a narrow with a long history.
+            markNarrowBatchRead: (args) =>
+              markNarrowBatchRead(api, {
+                ...args,
+                narrow: [
+                  ...apiNarrow(args.narrow),
+                  { operator: "is", operand: "unread" },
+                ],
+              }),
           },
           channelsApi: {
             getTopics: (channelId) => getStreamTopics(api, channelId),

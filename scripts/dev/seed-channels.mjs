@@ -1,7 +1,9 @@
 /**
  * Gives a channel of a DEV chat account topics to test the Channels tab
  * against: long, resolved, unnamed and muted ones, the newest messages left
- * unread, one of them with a mention.
+ * unread, one of them mentioning the account itself.
+ *
+ * The channel is a shared one, so this never mentions anyone else.
  *
  *     KLOKI_DEV_EMAIL=… KLOKI_DEV_CODE=… node scripts/dev/seed-channels.mjs [channel]
  *
@@ -47,6 +49,9 @@ const main = async () => {
     }
   };
 
+  const me = await fetch(`${realm}/api/v1/users/me`, {
+    headers: { Authorization: auth },
+  }).then((r) => r.json());
   const { subscriptions } = await fetch(
     `${realm}/api/v1/users/me/subscriptions`,
     { headers: { Authorization: auth } },
@@ -63,7 +68,9 @@ const main = async () => {
         type: "stream",
         to: channel.stream_id,
         topic,
-        content: `${topic || "bez teme"} #${i + 1}${i === count - 1 && unread ? " @**all**" : ""}`,
+        // Mentions only the account itself. Never a wildcard: the channel
+        // is shared, and `@all` e-mails everyone in it.
+        content: `${topic || "bez teme"} #${i + 1}${i === count - 1 && unread ? ` @**${me.full_name}**` : ""}`,
         read_by_sender: i < count - unread,
       });
     }

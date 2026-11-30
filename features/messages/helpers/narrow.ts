@@ -27,7 +27,50 @@ export type TopicNarrow = {
   key: string;
 };
 
-export type Narrow = DmNarrow | ChannelNarrow | TopicNarrow;
+/** Everything the user is in, muted channels and topics left out. */
+export type CombinedNarrow = { kind: "combined"; key: "combined" };
+/** The messages that mention the user, directly or by wildcard. */
+export type MentionsNarrow = { kind: "mentions"; key: "mentions" };
+export type StarredNarrow = { kind: "starred"; key: "starred" };
+
+export type Narrow =
+  | DmNarrow
+  | ChannelNarrow
+  | TopicNarrow
+  | CombinedNarrow
+  | MentionsNarrow
+  | StarredNarrow;
+
+export const COMBINED_NARROW: CombinedNarrow = {
+  kind: "combined",
+  key: "combined",
+};
+export const MENTIONS_NARROW: MentionsNarrow = {
+  kind: "mentions",
+  key: "mentions",
+};
+export const STARRED_NARROW: StarredNarrow = {
+  kind: "starred",
+  key: "starred",
+};
+
+/**
+ * Whether the narrow is one conversation, as against a view that interleaves
+ * several. Some settings tell the two apart.
+ */
+export const isConversation = (narrow: Narrow): narrow is SendableNarrow =>
+  narrow.kind === "dm" || narrow.kind === "topic";
+
+export const MENTION_FLAGS: ReadonlySet<string> = new Set([
+  "mentioned",
+  "stream_wildcard_mentioned",
+  "topic_wildcard_mentioned",
+  // The old name of `stream_wildcard_mentioned`.
+  "wildcard_mentioned",
+]);
+
+export const hasMentionFlag = (flags: unknown): boolean =>
+  Array.isArray(flags) && flags.some((flag) => MENTION_FLAGS.has(flag));
 
 /** A narrow a message can be sent to: one conversation. */
 export type SendableNarrow = DmNarrow | TopicNarrow;
@@ -72,6 +115,7 @@ type Addressed = Pick<
   Message,
   "type" | "display_recipient" | "stream_id" | "subject"
 >;
+type Flagged = Addressed & Pick<Message, "flags">;
 
 /** The DM conversation a message is in; null for a channel message. */
 export const dmNarrowOfMessage = (
@@ -102,19 +146,49 @@ export const narrowOfMessage = (
   return dmNarrowOfMessage(message, selfUserId);
 };
 
-/** Whether everything in `inner` is in `narrow` too. */
-export const narrowContains = (narrow: Narrow, inner: SendableNarrow) =>
-  narrow.kind === "channel"
-    ? inner.kind === "topic" && inner.channelId === narrow.channelId
-    : narrow.key === inner.key;
+/**
+ * Whether a message sent to `inner` shows in `narrow`. One sent to a
+ * conversation shows in the combined feed; whether it will mention anyone or
+ * be starred can't be told from where it goes.
+ */
+export const narrowContains = (
+  narrow: Narrow,
+  inner: SendableNarrow,
+): boolean => {
+  switch (narrow.kind) {
+    case "combined":
+      return true;
+    case "mentions":
+    case "starred":
+      return false;
+    case "channel":
+      return inner.kind === "topic" && inner.channelId === narrow.channelId;
+    default:
+      return narrow.key === inner.key;
+  }
+};
 
+/**
+ * Whether the message belongs in the narrow. Muting is not looked at here:
+ * that is the list's own filter.
+ */
 export const narrowContainsMessage = (
   narrow: Narrow,
-  message: Addressed,
+  message: Flagged,
   selfUserId: number,
 ): boolean => {
-  const own = narrowOfMessage(message, selfUserId);
-  return own !== null && narrowContains(narrow, own);
+  switch (narrow.kind) {
+    case "combined":
+      return true;
+    case "mentions":
+      return hasMentionFlag(message.flags);
+    case "starred":
+      return message.flags.includes("starred");
+    default: {
+      const own = narrowOfMessage(message, selfUserId);
+      return own !== null && narrowContains(narrow, own);
+    }
+  }
 };
 
 /** https://zulip.com/api/construct-narrow */
@@ -131,6 +205,12 @@ export const apiNarrow = (
         { operator: "channel", operand: narrow.channelId },
         { operator: "topic", operand: narrow.topic },
       ];
+    case "combined":
+      return [];
+    case "mentions":
+      return [{ operator: "is", operand: "mentioned" }];
+    case "starred":
+      return [{ operator: "is", operand: "starred" }];
   }
 };
 
@@ -156,7 +236,10 @@ export const narrowPath = (
 ):
   | `/account/${number}/dm/${string}`
   | `/account/${number}/channel/${number}`
-  | `/account/${number}/channel/${number}?topic=${string}` => {
+  | `/account/${number}/channel/${number}?topic=${string}`
+  | `/account/${number}/feed`
+  | `/account/${number}/mentions`
+  | `/account/${number}/starred` => {
   const base = `/account/${accountId}` as const;
   switch (narrow.kind) {
     case "dm":
@@ -165,5 +248,11 @@ export const narrowPath = (
       return `${base}/channel/${narrow.channelId}`;
     case "topic":
       return `${base}/channel/${narrow.channelId}?topic=${encodeURIComponent(narrow.topic)}`;
+    case "combined":
+      return `${base}/feed`;
+    case "mentions":
+      return `${base}/mentions`;
+    case "starred":
+      return `${base}/starred`;
   }
 };

@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import {
   LegendList,
   type LegendListRef,
@@ -15,18 +14,15 @@ import {
 } from "@/features/content/components/content-theme";
 import type { ContentContext } from "@/features/content/components/message-content";
 import { DateRow } from "@/features/messages/components/date-row";
-import {
-  isResolvedTopic,
-  topicDisplayName,
-} from "@/features/channels/helpers/topic-display";
+import { MarkAsReadButton } from "@/features/messages/components/mark-as-read-button";
 import { MessageRow } from "@/features/messages/components/message-row";
-import { TopicRow } from "@/features/messages/components/topic-row";
+import { RecipientRow } from "@/features/messages/components/recipient-row";
 import { UnreadMarkerRow } from "@/features/messages/components/unread-marker-row";
 import {
   buildListItems,
   type ListItem,
 } from "@/features/messages/helpers/list-items";
-import { narrowPath, topicNarrow } from "@/features/messages/helpers/narrow";
+import { isConversation } from "@/features/messages/helpers/narrow";
 import { unreadThrough } from "@/features/messages/helpers/unread-through";
 import type { MessageListView } from "@/features/messages/store/message-list-view";
 import type { OutboxMessage } from "@/features/messages/store/outbox";
@@ -39,6 +35,10 @@ type Props = {
   outbox: OutboxMessage[];
   /** Goes up by one each time the user sends: the list shows the end. */
   sentCount: number;
+  /** Whether messages scrolling into view are marked as read. */
+  markReadOnScroll: boolean;
+  /** Room to leave under the last row, for what floats over the list. */
+  bottomInset?: number;
 };
 
 /** A message counts as seen once at least half of it is on screen. */
@@ -52,7 +52,14 @@ const VIEWABILITY = { itemVisiblePercentThreshold: 50, minimumViewTime: 100 };
  * screen where it is; and reports the unread messages that scroll into view,
  * to be marked as read.
  */
-export const MessageList = ({ store, view, outbox, sentCount }: Props) => {
+export const MessageList = ({
+  store,
+  view,
+  outbox,
+  sentCount,
+  markReadOnScroll,
+  bottomInset = 0,
+}: Props) => {
   const listRef = useRef<LegendListRef>(null);
   useEffect(() => {
     if (sentCount === 0) return;
@@ -65,7 +72,6 @@ export const MessageList = ({ store, view, outbox, sentCount }: Props) => {
   }, [sentCount]);
 
   const m = useMessages();
-  const router = useRouter();
   const spinner = useThemeColor("--muted-foreground");
   const theme = useBuildContentTheme(Platform.OS === "android");
 
@@ -80,7 +86,11 @@ export const MessageList = ({ store, view, outbox, sentCount }: Props) => {
           firstUnreadMessageId: firstUnreadId,
           haveOldest: view.haveOldest,
           runStartIds: view.runStartIds,
-          topicHeaders: view.narrow.kind === "channel",
+          recipientHeaders: isConversation(view.narrow)
+            ? undefined
+            : view.narrow.kind === "channel"
+              ? "topic"
+              : "all",
         },
       ),
     [
@@ -88,7 +98,7 @@ export const MessageList = ({ store, view, outbox, sentCount }: Props) => {
       view.haveNewest,
       view.haveOldest,
       view.runStartIds,
-      view.narrow.kind,
+      view.narrow,
       outbox,
       store.selfUserId,
       firstUnreadId,
@@ -127,9 +137,12 @@ export const MessageList = ({ store, view, outbox, sentCount }: Props) => {
   // would be told its viewability handler changed on every new message.
   const messagesRef = useRef(view.messages);
   messagesRef.current = view.messages;
+  const markReadRef = useRef(markReadOnScroll);
+  markReadRef.current = markReadOnScroll;
 
   const handleViewable = useCallback(
     ({ changed }: { changed: ViewToken<ListItem>[] }) => {
+      if (!markReadRef.current) return;
       let lowestSeen = -1;
       for (const token of changed) {
         if (token.isViewable && token.item.kind === "message") {
@@ -151,21 +164,9 @@ export const MessageList = ({ store, view, outbox, sentCount }: Props) => {
           return <DateRow timestamp={item.timestamp} />;
         case "unreadMarker":
           return <UnreadMarkerRow />;
-        case "topic":
+        case "recipient":
           return (
-            <TopicRow
-              name={topicDisplayName(item.topic, store.emptyTopicDisplayName)}
-              unnamed={item.topic === ""}
-              resolved={isResolvedTopic(item.topic)}
-              onPress={() =>
-                router.push(
-                  narrowPath(
-                    store.accountId,
-                    topicNarrow(item.channelId, item.topic),
-                  ),
-                )
-              }
-            />
+            <RecipientRow narrow={item.narrow} showChannel={item.showChannel} />
           );
         default:
           return (
@@ -177,13 +178,7 @@ export const MessageList = ({ store, view, outbox, sentCount }: Props) => {
           );
       }
     },
-    [
-      handleRetry,
-      contentContext,
-      router,
-      store.accountId,
-      store.emptyTopicDisplayName,
-    ],
+    [handleRetry, contentContext],
   );
 
   return (
@@ -210,7 +205,10 @@ export const MessageList = ({ store, view, outbox, sentCount }: Props) => {
         viewabilityConfig={VIEWABILITY}
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingVertical: 12 }}
+        contentContainerStyle={{
+          paddingTop: 12,
+          paddingBottom: 12 + bottomInset,
+        }}
         // A fixed height, spinner or not: a header that came and went would
         // push the messages down and back up around every fetch.
         ListHeaderComponent={
@@ -219,6 +217,9 @@ export const MessageList = ({ store, view, outbox, sentCount }: Props) => {
               <ActivityIndicator color={spinner} />
             ) : null}
           </View>
+        }
+        ListFooterComponent={
+          view.haveNewest ? <MarkAsReadButton narrow={view.narrow} /> : null
         }
         ListEmptyComponent={
           <_Text variant="muted" className="px-screen py-8 text-center">

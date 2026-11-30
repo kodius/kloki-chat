@@ -2,11 +2,13 @@ import { Notifier } from "../../../lib/store/notifier.ts";
 import type {
   ChannelTopic,
   InitialSnapshot,
+  Message,
   ZulipEvent,
 } from "../../../lib/zulip/types.ts";
 import { ChannelStore } from "../../channels/store/channel-store.ts";
 import { Topics } from "../../channels/store/topics.ts";
 import { RecentDmConversations } from "../../dms/store/recent-dm-conversations.ts";
+import type { Narrow } from "../../messages/helpers/narrow.ts";
 import {
   MessageStore,
   type MessagesApi,
@@ -27,6 +29,7 @@ const OFFLINE_API: MessagesApi = {
   getMessages: () => Promise.reject(new Error("offline")),
   sendMessage: () => Promise.reject(new Error("offline")),
   markMessagesRead: () => Promise.reject(new Error("offline")),
+  markNarrowBatchRead: () => Promise.reject(new Error("offline")),
 };
 
 const OFFLINE_CHANNELS_API: ChannelsApi = {
@@ -143,14 +146,28 @@ export class PerAccountStore extends Notifier {
       outbox: init.outbox ?? new Outbox(),
       selfUserId: snapshot.user_id,
       queueId: snapshot.queue_id,
-      // A channel's list leaves out its muted topics.
-      isVisible: (narrow, message) =>
-        narrow.kind !== "channel" ||
-        this.channels.isTopicVisibleInChannel(
-          narrow.channelId,
-          message.subject,
-        ),
+      isVisible: (narrow, message) => this.isMessageVisible(narrow, message),
     });
+  }
+
+  /**
+   * Whether muting leaves the message in a list of the narrow: a channel's
+   * list drops its muted topics, the combined feed whatever is muted at all.
+   * A narrow that names its conversation, or asks for particular messages
+   * (mentions, starred), shows them regardless.
+   */
+  private isMessageVisible(narrow: Narrow, message: Message): boolean {
+    if (typeof message.stream_id !== "number") return true;
+    if (narrow.kind === "channel") {
+      return this.channels.isTopicVisibleInChannel(
+        narrow.channelId,
+        message.subject,
+      );
+    }
+    if (narrow.kind === "combined") {
+      return this.channels.isTopicVisible(message.stream_id, message.subject);
+    }
+    return true;
   }
 
   /** The store was replaced, or the account removed. */

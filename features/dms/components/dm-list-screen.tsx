@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Bug, Users } from "lucide-react-native";
+import { Users } from "lucide-react-native";
 import { FlatList, Pressable, View } from "react-native";
 
 import { _Text } from "@/components/ui/text";
@@ -10,7 +10,6 @@ import {
   narrowPath,
   otherRecipientIds,
 } from "@/features/messages/helpers/narrow";
-import { HeaderAction } from "@/features/navigation/components/header-action";
 import { UnreadBadge } from "@/features/unreads/components/unread-badge";
 import { UserAvatar } from "@/features/users/components/user-avatar";
 import { useThemeColor } from "@/hooks/use-theme-color";
@@ -30,12 +29,6 @@ export const DmListScreen = () => {
 
   return (
     <>
-      <HeaderAction
-        label={m.account.debug}
-        sf="ladybug"
-        icon={Bug}
-        onPress={() => router.push(`/account/${store.accountId}/debug`)}
-      />
       <FlatList
         data={store.recentDms.sorted}
         keyExtractor={(entry) => entry.narrow.key}

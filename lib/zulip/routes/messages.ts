@@ -124,3 +124,51 @@ export const markMessagesRead = async (
     }),
   );
 };
+
+/**
+ * https://zulip.com/api/update-message-flags-for-narrow, adding `read` to a
+ * batch of the narrow's messages after the anchor.
+ */
+export const markNarrowBatchRead = async (
+  api: ZulipApi,
+  args: {
+    narrow: ApiNarrow;
+    anchor: "oldest" | number;
+    numAfter: number;
+  },
+): Promise<{
+  updatedCount: number;
+  /** Null when the batch held no message. */
+  lastProcessedId: number | null;
+  foundNewest: boolean;
+}> => {
+  const json = await api.request("updateMessageFlagsForNarrow", (init) =>
+    api.client.POST("/messages/flags/narrow", {
+      ...init,
+      body: {
+        narrow: args.narrow as { operator: string; operand: string }[],
+        anchor: String(args.anchor),
+        include_anchor: false,
+        num_before: 0,
+        num_after: args.numAfter,
+        op: "add",
+        flag: "read",
+      },
+    }),
+  );
+  const { updated_count, last_processed_id, found_newest } = json;
+  if (typeof updated_count !== "number" || typeof found_newest !== "boolean") {
+    throw new ApiError({
+      kind: "malformed",
+      routeName: "updateMessageFlagsForNarrow",
+      httpStatus: 200,
+      message: "missing `updated_count` or `found_newest`",
+    });
+  }
+  return {
+    updatedCount: updated_count,
+    lastProcessedId:
+      typeof last_processed_id === "number" ? last_processed_id : null,
+    foundNewest: found_newest,
+  };
+};

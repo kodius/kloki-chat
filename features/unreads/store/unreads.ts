@@ -6,21 +6,20 @@ import type {
 import type { ChannelStore } from "../../channels/store/channel-store.ts";
 import {
   dmNarrow,
+  hasMentionFlag,
+  MENTION_FLAGS,
   narrowOfMessage,
   topicNarrow,
+  type Narrow,
   type SendableNarrow,
 } from "../../messages/helpers/narrow.ts";
 
-const MENTION_FLAGS = new Set([
-  "mentioned",
-  "stream_wildcard_mentioned",
-  "topic_wildcard_mentioned",
-  // The old name of `stream_wildcard_mentioned`.
-  "wildcard_mentioned",
-]);
-
-const hasMention = (flags: unknown): boolean =>
-  Array.isArray(flags) && flags.some((flag) => MENTION_FLAGS.has(flag));
+export type UnreadConversation = {
+  narrow: SendableNarrow;
+  count: number;
+  lastUnreadId: number;
+  hasMention: boolean;
+};
 
 type Conversation = {
   narrow: SendableNarrow;
@@ -104,6 +103,58 @@ export class Unreads {
     );
   }
 
+  /** The number a view of the narrow shows as its unread count. */
+  countIn(narrow: Narrow): number {
+    switch (narrow.kind) {
+      case "combined":
+        return this.countInCombinedFeed();
+      case "mentions":
+        return [...this.mentions].filter((id) => this.locator.has(id)).length;
+      case "starred":
+        return 0;
+      case "channel":
+        return this.countInChannelNarrow(narrow.channelId);
+      default:
+        return this.countInNarrow(narrow.key);
+    }
+  }
+
+  /** All DMs, and the topics that show across channels. */
+  countInCombinedFeed(): number {
+    let count = 0;
+    for (const { narrow, messageIds } of this.conversations.values()) {
+      if (
+        narrow.kind === "dm" ||
+        this.channels.isTopicVisible(narrow.channelId, narrow.topic)
+      ) {
+        count += messageIds.size;
+      }
+    }
+    return count;
+  }
+
+  /** Every conversation with unread messages, in no particular order. */
+  unreadConversations(): UnreadConversation[] {
+    return [...this.conversations.values()].map(({ narrow, messageIds }) => {
+      let lastUnreadId = 0;
+      let hasMention = false;
+      for (const id of messageIds) {
+        if (id > lastUnreadId) lastUnreadId = id;
+        if (this.mentions.has(id)) hasMention = true;
+      }
+      return { narrow, count: messageIds.size, lastUnreadId, hasMention };
+    });
+  }
+
+  /**
+   * A bulk mark-as-read of everything succeeded, so no old unread message
+   * can be missing any more. The messages themselves leave as the events
+   * for them arrive.
+   */
+  handleAllMessagesReadSuccess(): void {
+    this.oldUnreadsMissing = false;
+  }
+
   countInDms(): number {
     let count = 0;
     for (const { narrow, messageIds } of this.conversations.values()) {
@@ -126,7 +177,7 @@ export class Unreads {
     const narrow = narrowOfMessage(message, this.selfUserId);
     if (!narrow) return;
     this.add(narrow, [message.id]);
-    if (hasMention(message.flags)) this.mentions.add(message.id);
+    if (hasMentionFlag(message.flags)) this.mentions.add(message.id);
   }
 
   /** https://zulip.com/api/get-events#update_message_flags-add (and -remove) */
@@ -199,7 +250,7 @@ export class Unreads {
   handleUpdateMessageEvent(event: ZulipEvent): void {
     const messageId = event.message_id as number;
     if (Array.isArray(event.flags) && !event.flags.includes("read")) {
-      if (hasMention(event.flags)) this.mentions.add(messageId);
+      if (hasMentionFlag(event.flags)) this.mentions.add(messageId);
       else this.mentions.delete(messageId);
     }
 

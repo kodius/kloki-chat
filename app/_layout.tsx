@@ -10,6 +10,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { globalStore } from "@/features/accounts/store/global-store";
 import { initHoneybadger } from "@/features/error-reporting/helpers/honeybadger";
+import { settingsStore } from "@/features/settings/store/settings-store";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { I18nProvider } from "@/lib/i18n/i18n-context";
 import { resolveInitialLocale } from "@/lib/i18n/resolve-initial-locale";
@@ -30,11 +31,13 @@ export default function RootLayout() {
   const [initialLocale, setInitialLocale] = useState<Lang | null>(null);
 
   useEffect(() => {
-    // The first screen depends on both: which language, and whether anyone
-    // is signed in.
-    Promise.all([resolveInitialLocale(), globalStore.load()]).then(([locale]) =>
-      setInitialLocale(locale),
-    );
+    // The first screen depends on all three: which language, whether anyone
+    // is signed in, and how lists should open.
+    Promise.all([
+      resolveInitialLocale(),
+      globalStore.load(),
+      settingsStore.load(),
+    ]).then(([locale]) => setInitialLocale(locale));
   }, []);
 
   useEffect(() => {

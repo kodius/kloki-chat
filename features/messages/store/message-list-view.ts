@@ -71,6 +71,7 @@ export class MessageListView extends Notifier {
   ) => Promise<GetMessagesResult>;
   private readonly selfUserId: number;
   private readonly isVisible: (message: Message) => boolean;
+  private readonly initialAnchor: "first_unread" | "newest";
   /**
    * The ends of what was fetched, which may lie beyond the ends of
    * `messages`: a batch can be all hidden messages.
@@ -86,9 +87,12 @@ export class MessageListView extends Notifier {
     getMessages: (args: GetMessagesArgs) => Promise<GetMessagesResult>;
     /** Messages failing this are left out, as those of a muted topic. */
     isVisible?: (message: Message) => boolean;
+    /** Where to open; the first unread message when not given. */
+    anchor?: "first_unread" | "newest";
   }) {
     super();
     this.isVisible = init.isVisible ?? (() => true);
+    this.initialAnchor = init.anchor ?? "first_unread";
     this.narrow = init.narrow;
     this.selfUserId = init.selfUserId;
     this.getMessages = init.getMessages;
@@ -110,10 +114,10 @@ export class MessageListView extends Notifier {
     try {
       result = await this.getMessages({
         narrow: this.narrow,
-        anchor: "first_unread",
+        anchor: this.initialAnchor,
         includeAnchor: true,
         numBefore: FETCH_BATCH_SIZE,
-        numAfter: FETCH_BATCH_SIZE,
+        numAfter: this.initialAnchor === "newest" ? 0 : FETCH_BATCH_SIZE,
       });
     } catch {
       if (!this.disposed) this.setStatus("failed");
@@ -130,7 +134,11 @@ export class MessageListView extends Notifier {
       (message) => message.id >= result.anchor,
     );
     this.initialAnchorMessageId =
-      anchored && !anchored.flags.includes("read") ? anchored.id : null;
+      this.initialAnchor === "first_unread" &&
+      anchored &&
+      !anchored.flags.includes("read")
+        ? anchored.id
+        : null;
     this.setStatus("idle");
   }
 

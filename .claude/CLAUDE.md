@@ -98,8 +98,10 @@ iOS is the reference for how it should feel; Android gets its own native equival
   built from the snapshot and fed from `handleEvent`.
   What a screen asks the server to change (join a channel, mark as read)
   goes out as a request and comes back as an event; the request's answer changes nothing.
-- **Narrows** (`features/messages/helpers/narrow.ts`): a DM conversation, a channel, or a topic,
-  compared by `key`. A topic's name is case-insensitive (`topicKey`) and may be empty
+- **Narrows** (`features/messages/helpers/narrow.ts`): a DM conversation, a topic, a channel,
+  the combined feed, mentions, or starred, compared by `key`.
+  The first two are *conversations* (`isConversation`): a message can be sent there,
+  and settings that say "only in conversations" mean them. A topic's name is case-insensitive (`topicKey`) and may be empty
   (shown as `store.emptyTopicDisplayName`). `narrowPath` is the route of a narrow.
 - **Message lists**: a screen opens a `MessageListView` for its narrow
   (`useMessageListView`) and the store hands it every message event.
@@ -107,6 +109,8 @@ iOS is the reference for how it should feel; Android gets its own native equival
   The list itself is Legend List, oldest at the top (not inverted, not FlashList:
   see the plan, Phase 3b). **A row must never change because older messages arrived**,
   or the list loses its place; `buildListItems` documents how that is kept.
+- **Settings** (`features/settings/`): the device's own choices, in `settingsStore`
+  (loaded at launch, saved on change). Read with `useSettings`.
 - **Message content** (`features/content/`): the server's HTML is parsed into a node tree
   (`parse-content.ts`, cached per message) and drawn natively (`message-content.tsx`)
   with plain style objects from `ContentTheme`, not class names.

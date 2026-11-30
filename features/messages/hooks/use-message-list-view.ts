@@ -2,6 +2,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import type { PerAccountStore } from "@/features/account-store/store/per-account-store";
 import type { Narrow } from "@/features/messages/helpers/narrow";
+import { appliesToNarrow } from "@/features/settings/helpers/narrow-settings";
+import { settingsStore } from "@/features/settings/store/settings-store";
 import type { MessageListView } from "@/features/messages/store/message-list-view";
 
 const noSubscription = () => () => {};
@@ -19,7 +21,13 @@ export const useMessageListView = (
   const narrowKey = narrow.key;
 
   useEffect(() => {
-    const opened = store.messages.openView(narrow);
+    // The setting as it is when the list opens: changing it later doesn't
+    // move a list that is already on screen.
+    const opened = store.messages.openView(narrow, {
+      anchor: appliesToNarrow(settingsStore.values.visitFirstUnread, narrow)
+        ? "first_unread"
+        : "newest",
+    });
     // The list is an external resource with a lifetime: opening it is this
     // effect's job, and the screen has to learn which one it got.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- see above

@@ -17,7 +17,19 @@ export type MessagesApi = {
     localId: string;
   }) => Promise<void>;
   markMessagesRead: (messageIds: number[]) => Promise<void>;
+  markNarrowBatchRead: (args: {
+    narrow: Narrow;
+    anchor: "oldest" | number;
+    numAfter: number;
+  }) => Promise<{
+    updatedCount: number;
+    lastProcessedId: number | null;
+    foundNewest: boolean;
+  }>;
 };
+
+/** As the web app: small enough for the server to answer each batch soon. */
+const MARK_READ_BATCH_SIZE = 1000;
 
 /**
  * The account's messages: the open message lists, and sending.
@@ -50,9 +62,13 @@ export class MessageStore {
     this.readMarker = new ReadMarker((ids) => this.api.markMessagesRead(ids));
   }
 
-  openView(narrow: Narrow): MessageListView {
+  openView(
+    narrow: Narrow,
+    options: { anchor?: "first_unread" | "newest" } = {},
+  ): MessageListView {
     const view = new MessageListView({
       narrow,
+      anchor: options.anchor,
       selfUserId: this.selfUserId,
       getMessages: (args) => this.api.getMessages(args),
       isVisible: (message) => this.isVisible?.(narrow, message) ?? true,
@@ -127,6 +143,27 @@ export class MessageStore {
       state: "sending",
     });
     await this.send(localId, narrow, content);
+  }
+
+  /**
+   * Marks every unread message of the narrow as read, a batch at a time.
+   * Resolves with how many were marked; rejects if a batch fails, with the
+   * earlier batches done. The messages change as the events for them arrive.
+   */
+  async markNarrowAsRead(narrow: Narrow): Promise<number> {
+    let anchor: "oldest" | number = "oldest";
+    let updated = 0;
+    for (;;) {
+      const result = await this.api.markNarrowBatchRead({
+        narrow,
+        anchor,
+        numAfter: MARK_READ_BATCH_SIZE,
+      });
+      updated += result.updatedCount;
+      // An empty batch that isn't the last can't be: stop, not loop forever.
+      if (result.foundNewest || result.lastProcessedId === null) return updated;
+      anchor = result.lastProcessedId;
+    }
   }
 
   async retry(localId: string): Promise<void> {

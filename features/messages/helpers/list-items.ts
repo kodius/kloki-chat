@@ -1,13 +1,21 @@
 import type { Message } from "../../../lib/zulip/types.ts";
 import type { OutboxMessage } from "../store/outbox.ts";
-import { topicKey } from "./narrow.ts";
+import { narrowOfMessage, type SendableNarrow } from "./narrow.ts";
 
 export type ListItem =
   | { kind: "date"; key: string; timestamp: number }
   /** The line above the first message that was unread when the list opened. */
   | { kind: "unreadMarker"; key: string }
-  /** In a channel's list: the topic of the messages below it. */
-  | { kind: "topic"; key: string; channelId: number; topic: string }
+  /**
+   * In a list across conversations: the conversation of the messages below
+   * it. In a channel's own list the channel goes without saying.
+   */
+  | {
+      kind: "recipient";
+      key: string;
+      narrow: SendableNarrow;
+      showChannel: boolean;
+    }
   | {
       kind: "message";
       key: string;
@@ -36,12 +44,16 @@ export type ListOptions = {
   /** Whether the first message here is the conversation's first. */
   haveOldest?: boolean;
   /**
-   * Messages that show their sender, and their topic under `topicHeaders`,
-   * whatever comes before them.
+   * Messages that show their sender, and their conversation under
+   * `recipientHeaders`, whatever comes before them.
    */
   runStartIds?: ReadonlySet<number>;
-  /** A topic row wherever the topic changes: for a list across topics. */
-  topicHeaders?: boolean;
+  /**
+   * A row naming the conversation wherever it changes, for a list across
+   * conversations: `topic` in a channel's list, `all` where channels and DMs
+   * mix.
+   */
+  recipientHeaders?: "topic" | "all";
 };
 
 /**
@@ -60,8 +72,8 @@ export type ListOptions = {
  * - The message that was first when a batch was prepended keeps showing its
  *   sender (`runStartIds`), even if the batch turned out to end with the same
  *   sender a minute earlier.
- * - The first loaded message always has its topic row above it, and keeps it
- *   the same way.
+ * - The first loaded message always has its conversation's row above it, and
+ *   keeps it the same way.
  */
 export const buildListItems = (
   messages: Message[],
@@ -73,15 +85,14 @@ export const buildListItems = (
   let lastDay: string | null = null;
   let lastSender: number | null = null;
   let lastTime = 0;
-  let lastTopic: string | null = null;
+  let lastConversation: string | null = null;
   let first = true;
-
-  type Topic = { channelId: number; topic: string; key: string };
+  const headers = options.recipientHeaders;
 
   const next = (
     senderId: number,
     ms: number,
-    topic: Topic | null,
+    conversation: { narrow: SendableNarrow; key: string } | null,
     forced: boolean,
   ) => {
     const day = dayKey(ms);
@@ -91,21 +102,20 @@ export const buildListItems = (
       }
       lastDay = day;
       lastSender = null;
-      lastTopic = null;
+      lastConversation = null;
     }
     first = false;
-    if (topic) {
-      const key = `${topic.channelId}:${topicKey(topic.topic)}`;
-      if (key !== lastTopic || forced) {
+    if (headers && conversation) {
+      if (conversation.narrow.key !== lastConversation || forced) {
         items.push({
-          kind: "topic",
-          key: topic.key,
-          channelId: topic.channelId,
-          topic: topic.topic,
+          kind: "recipient",
+          key: conversation.key,
+          narrow: conversation.narrow,
+          showChannel: headers === "all",
         });
         lastSender = null;
       }
-      lastTopic = key;
+      lastConversation = conversation.narrow.key;
     }
     const showSender = senderId !== lastSender || ms - lastTime > SENDER_RUN_MS;
     lastSender = senderId;
@@ -115,18 +125,11 @@ export const buildListItems = (
 
   for (const message of messages) {
     const forced = options.runStartIds?.has(message.id) ?? false;
-    const topic =
-      options.topicHeaders && typeof message.stream_id === "number"
-        ? {
-            channelId: message.stream_id,
-            topic: message.subject,
-            key: `t-${message.id}`,
-          }
-        : null;
+    const narrow = headers ? narrowOfMessage(message, selfUserId) : null;
     let showSender = next(
       message.sender_id,
       message.timestamp * 1000,
-      topic,
+      narrow && { narrow, key: `r-${message.id}` },
       forced,
     );
     if (forced) showSender = true;
@@ -142,15 +145,12 @@ export const buildListItems = (
     });
   }
   for (const entry of outbox) {
-    const topic =
-      options.topicHeaders && entry.narrow.kind === "topic"
-        ? {
-            channelId: entry.narrow.channelId,
-            topic: entry.narrow.topic,
-            key: `to-${entry.localId}`,
-          }
-        : null;
-    const showSender = next(selfUserId, entry.createdAt, topic, false);
+    const showSender = next(
+      selfUserId,
+      entry.createdAt,
+      { narrow: entry.narrow, key: `ro-${entry.localId}` },
+      false,
+    );
     items.push({
       kind: "outbox",
       key: `o-${entry.localId}`,

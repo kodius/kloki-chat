@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -11,8 +11,8 @@ import { interpolate } from "@/lib/i18n/interpolate";
 import { useMessages } from "@/lib/i18n/use-messages";
 
 /**
- * Stands in for the home tabs until they exist: proves the account is signed
- * in and its event queue is alive, by listing the events as they arrive.
+ * For looking into the connection: whether the event queue is alive, and the
+ * events as they arrive.
  */
 export const AccountHomePlaceholder = () => {
   const m = useMessages();
@@ -30,8 +30,9 @@ export const AccountHomePlaceholder = () => {
   return (
     <View
       className="flex-1 bg-background px-screen"
-      style={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }}
+      style={{ paddingTop: 16, paddingBottom: insets.bottom + 16 }}
     >
+      <Stack.Screen options={{ title: m.menu.debug }} />
       <_Text variant="display">{store.realmName}</_Text>
       <_Text variant="muted" className="mt-1">
         {interpolate(m.account.signedInAs, { name: store.selfFullName })}

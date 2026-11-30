@@ -13,7 +13,13 @@ import { Outbox } from "./outbox.ts";
 const self = selfUser.user_id;
 const narrow = dmNarrow([otherUser.user_id], self);
 
-const setup = (send: MessagesApi["sendMessage"]) => {
+type Batch = Awaited<ReturnType<MessagesApi["markNarrowBatchRead"]>>;
+
+const setup = (
+  send: MessagesApi["sendMessage"],
+  batches: (Batch | Error)[] = [],
+) => {
+  const batchRequests: Parameters<MessagesApi["markNarrowBatchRead"]>[0][] = [];
   const sent: Parameters<MessagesApi["sendMessage"]>[0][] = [];
   const outbox = new Outbox();
   const store = new MessageStore({
@@ -25,6 +31,12 @@ const setup = (send: MessagesApi["sendMessage"]) => {
         foundNewest: true,
       }),
       markMessagesRead: async () => {},
+      markNarrowBatchRead: async (args) => {
+        batchRequests.push(args);
+        const next = batches.shift();
+        if (!next || next instanceof Error) throw next ?? new Error("no more");
+        return next;
+      },
       sendMessage: (args) => {
         sent.push(args);
         return send(args);
@@ -34,7 +46,7 @@ const setup = (send: MessagesApi["sendMessage"]) => {
     selfUserId: self,
     queueId: "queue-1",
   });
-  return { store, outbox, sent };
+  return { store, outbox, sent, batchRequests };
 };
 
 const states = (outbox: Outbox) =>
@@ -167,5 +179,43 @@ describe("outbox across stores", () => {
       outbox.messages.map((m) => m.localId),
       ["2"],
     );
+  });
+});
+
+describe("markNarrowAsRead", () => {
+  const batch = (
+    updatedCount: number,
+    lastProcessedId: number | null,
+    foundNewest: boolean,
+  ): Batch => ({ updatedCount, lastProcessedId, foundNewest });
+
+  test("batch after batch until the newest, each from where the last ended", async () => {
+    const { store, batchRequests } = setup(async () => {}, [
+      batch(1000, 5000, false),
+      batch(1000, 9000, false),
+      batch(12, 9500, true),
+    ]);
+    assert.equal(await store.markNarrowAsRead(narrow), 2012);
+    assert.deepEqual(
+      batchRequests.map((request) => request.anchor),
+      ["oldest", 5000, 9000],
+    );
+    assert.equal(batchRequests[0].narrow.key, narrow.key);
+  });
+
+  test("a failed batch rejects", async () => {
+    const { store } = setup(async () => {}, [
+      batch(1000, 5000, false),
+      new Error("offline"),
+    ]);
+    await assert.rejects(store.markNarrowAsRead(narrow));
+  });
+
+  test("an empty batch that claims more to come ends it", async () => {
+    const { store, batchRequests } = setup(async () => {}, [
+      batch(0, null, false),
+    ]);
+    assert.equal(await store.markNarrowAsRead(narrow), 0);
+    assert.equal(batchRequests.length, 1);
   });
 });

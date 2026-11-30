@@ -223,10 +223,26 @@ Ends with a go / no-go note in the plan.
 
 ### Acceptance criteria
 
-- [ ] Unread counts match the web client on the same account.
-- [ ] Reading on another device clears unreads here, live.
-- [ ] The first-unread anchor lands on the right message in a long topic.
-- [ ] Mark-as-read on scroll can be turned off.
+- [x] Unread counts match the web client on the same account. (Checked against the server: the counts shown were the ones seeded and the ones `is:unread` returns, muted topic left out. Not compared side by side with the web app.)
+- [x] Reading on another device clears unreads here, live. (Marked a topic read through the API; the Inbox and the tab badge dropped at once.)
+- [x] The first-unread anchor lands on the right message in a long topic. (180 messages, the last 50 unread: opened with the marker above the 131st.)
+- [x] Mark-as-read on scroll can be turned off.
+
+### Decisions made here
+
+- **Tabs**: Inbox (the account's home), Feed, Channels, DMs, Menu. Inbox and DMs carry a badge with their unread count.
+- **Three more narrows**: combined feed, mentions, starred. None has a compose box. Their lists name the conversation above each run of messages (channel and topic, or the DM's people), and that row opens the conversation.
+- **The combined feed leaves out what is muted**: muted topics, and muted channels except their unmuted or followed topics. Mentions and starred show everything they match.
+- **Two settings, as in the Flutter app**, each "always / only in conversations / never", default "only in conversations": open at the first unread message, and mark as read on scroll. A conversation is a topic or a DM; a channel's list, the feed, mentions and starred are not. They are kept on the device (`settings` in the key-value store) and changed from the Menu tab until Phase 14 gives settings a screen of their own.
+- **Mark all as read** is a button at the end of a list that has unread messages. It works in batches of 1000 through `messages/flags/narrow` with `is:unread` added. A view across conversations asks first.
+- **The Inbox** folds a channel's topics under its row. Which channels are folded is kept only while the screen lives.
+- **Menu** holds the account, Mentions, Starred, the two settings, connection details and sign out. It is a placeholder in content, not in place: Phases 13 and 14 fill it.
+
+### Not checked
+
+- **Starred** has nothing to show: starring a message comes with Phase 10.
+- **A flag changing on a message doesn't add it to an open Mentions or Starred list**; it shows the next time the list opens.
+- **Android**, as in Phase 4.
 
 ---
 

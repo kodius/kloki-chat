@@ -5,6 +5,7 @@ import { List } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { _Button } from "@/components/ui/button";
 import { _Text } from "@/components/ui/text";
@@ -19,11 +20,14 @@ import {
   PerfHud,
 } from "@/features/messages/components/perf-hud";
 import {
+  isConversation,
   otherRecipientIds,
   topicNarrow,
   type Narrow,
 } from "@/features/messages/helpers/narrow";
 import { useMessageListView } from "@/features/messages/hooks/use-message-list-view";
+import { appliesToNarrow } from "@/features/settings/helpers/narrow-settings";
+import { useSettings } from "@/features/settings/hooks/use-settings";
 import { HeaderAction } from "@/features/navigation/components/header-action";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { interpolate } from "@/lib/i18n/interpolate";
@@ -46,6 +50,15 @@ const describe = (
           ? m.conversation.composePlaceholderSelf
           : interpolate(m.conversation.composePlaceholder, { name: title }),
     };
+  }
+  if (narrow.kind === "combined") {
+    return { title: m.feed.title, placeholder: "" };
+  }
+  if (narrow.kind === "mentions") {
+    return { title: m.feed.mentions, placeholder: "" };
+  }
+  if (narrow.kind === "starred") {
+    return { title: m.feed.starred, placeholder: "" };
   }
   const channel =
     store.channels.streams.get(narrow.channelId)?.name ??
@@ -71,7 +84,8 @@ const describe = (
 /**
  * The messages of one narrow, newest at the bottom, older ones fetched as the
  * user scrolls up, and the box to write in. In a channel's narrow the box
- * asks for the topic too.
+ * asks for the topic too; a view across channels and DMs has no box, as there
+ * is no one place a message from it would go.
  */
 export const ConversationScreen = (props: { narrow: Narrow }) => {
   const m = useMessages();
@@ -82,6 +96,8 @@ export const ConversationScreen = (props: { narrow: Narrow }) => {
   const view = useMessageListView(store, narrow);
   const outbox = useWatch(store.messages.outbox);
   const spinner = useThemeColor("--muted-foreground");
+  const settings = useSettings();
+  const insets = useSafeAreaInsets();
   const [topic, setTopic] = useState("");
   const [sentCount, setSentCount] = useState(0);
 
@@ -97,11 +113,15 @@ export const ConversationScreen = (props: { narrow: Narrow }) => {
   const status = view?.status ?? "unstarted";
   const loading = status === "unstarted" || status === "fetchingInitial";
 
+  const destination =
+    narrow.kind === "channel"
+      ? topicNarrow(narrow.channelId, topic.trim())
+      : isConversation(narrow)
+        ? narrow
+        : null;
+
   const handleSend = (content: string) => {
-    const destination =
-      narrow.kind === "channel"
-        ? topicNarrow(narrow.channelId, topic.trim())
-        : narrow;
+    if (!destination) return;
     void store.messages.sendMessage(destination, content);
     setSentCount((count) => count + 1);
   };
@@ -147,26 +167,33 @@ export const ConversationScreen = (props: { narrow: Narrow }) => {
             view={view}
             outbox={pending}
             sentCount={sentCount}
+            bottomInset={destination ? 0 : insets.bottom}
+            markReadOnScroll={appliesToNarrow(
+              settings.markReadOnScroll,
+              narrow,
+            )}
           />
         )
       )}
 
-      <ComposeBox
-        placeholder={placeholder}
-        onSend={handleSend}
-        topic={
-          narrow.kind === "channel"
-            ? {
-                value: topic,
-                onChange: setTopic,
-                placeholder: store.mandatoryTopics
-                  ? m.conversation.topicPlaceholder
-                  : store.emptyTopicDisplayName,
-                required: store.mandatoryTopics,
-              }
-            : undefined
-        }
-      />
+      {destination ? (
+        <ComposeBox
+          placeholder={placeholder}
+          onSend={handleSend}
+          topic={
+            narrow.kind === "channel"
+              ? {
+                  value: topic,
+                  onChange: setTopic,
+                  placeholder: store.mandatoryTopics
+                    ? m.conversation.topicPlaceholder
+                    : store.emptyTopicDisplayName,
+                  required: store.mandatoryTopics,
+                }
+              : undefined
+          }
+        />
+      ) : null}
       {PERF_HUD_ENABLED ? <PerfHud /> : null}
     </KeyboardAvoidingView>
   );

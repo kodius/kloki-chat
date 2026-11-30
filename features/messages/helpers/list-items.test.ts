@@ -18,8 +18,10 @@ const shape = (items: ReturnType<typeof buildListItems>) =>
   items.map((item) =>
     item.kind === "date" || item.kind === "unreadMarker"
       ? item.kind
-      : item.kind === "topic"
-        ? `topic:${item.topic}`
+      : item.kind === "recipient"
+        ? item.narrow.kind === "topic"
+          ? `${item.showChannel ? "channel+" : ""}topic:${item.narrow.topic}`
+          : "dm"
         : `${item.kind}${item.showSender ? "+sender" : ""}`,
   );
 
@@ -158,7 +160,9 @@ test("a topic row where the topic changes, never without asking", () => {
   ];
   assert.deepEqual(
     shape(
-      buildListItems(messages, [], selfUser.user_id, { topicHeaders: true }),
+      buildListItems(messages, [], selfUser.user_id, {
+        recipientHeaders: "topic",
+      }),
     ),
     [
       "date",
@@ -182,7 +186,7 @@ test("the topic row again after a new day", () => {
   assert.deepEqual(
     shape(
       buildListItems([inTopic("plans", 0), inTopic("plans", day)], [], 7, {
-        topicHeaders: true,
+        recipientHeaders: "topic",
       }),
     ),
     [
@@ -199,11 +203,11 @@ test("the topic row again after a new day", () => {
 test("the message that was first keeps its topic row after a prepend", () => {
   const first = inTopic("plans", minute);
   const before = buildListItems([first], [], 7, {
-    topicHeaders: true,
+    recipientHeaders: "topic",
     haveOldest: false,
   });
   const after = buildListItems([inTopic("plans", 0), first], [], 7, {
-    topicHeaders: true,
+    recipientHeaders: "topic",
     haveOldest: false,
     runStartIds: new Set([first.id]),
   });
@@ -234,7 +238,7 @@ test("an unsent message shows under its topic", () => {
       },
     ],
     7,
-    { topicHeaders: true },
+    { recipientHeaders: "topic" },
   );
   assert.deepEqual(shape(items), [
     "date",
@@ -242,5 +246,29 @@ test("an unsent message shows under its topic", () => {
     "message+sender",
     "topic:lunch",
     "outbox+sender",
+  ]);
+});
+
+test("where channels and DMs mix, each conversation is named", () => {
+  const items = buildListItems(
+    [
+      inTopic("plans", 0),
+      dmMessage(otherUser, [selfUser], { timestamp: noon + minute }),
+      dmMessage(selfUser, [otherUser], { timestamp: noon + 2 * minute }),
+      inTopic("plans", 3 * minute),
+    ],
+    [],
+    selfUser.user_id,
+    { recipientHeaders: "all" },
+  );
+  assert.deepEqual(shape(items), [
+    "date",
+    "channel+topic:plans",
+    "message+sender",
+    "dm",
+    "message+sender",
+    "message+sender",
+    "channel+topic:plans",
+    "message+sender",
   ]);
 });
