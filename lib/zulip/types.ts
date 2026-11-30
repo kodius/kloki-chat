@@ -41,6 +41,16 @@ export type InitialSnapshot = {
   user_topics: UserTopic[];
   realm_mandatory_topics: boolean;
   realm_user_groups?: UserGroup[];
+  custom_profile_fields?: CustomProfileField[];
+  /** Who was last seen when, by user id. */
+  presences?: Record<
+    string,
+    { active_timestamp: number; idle_timestamp: number }
+  >;
+  server_presence_ping_interval_seconds?: number;
+  server_presence_offline_threshold_seconds?: number;
+  /** What users have set as their status, by user id. */
+  user_status?: Record<string, Record<string, unknown>>;
   saved_snippets?: SavedSnippet[];
   /** The largest upload the realm takes, in MiB; absent or 0 for none at all. */
   max_file_upload_size_mib?: number;
@@ -139,6 +149,24 @@ export type ZulipUser = {
   avatar_url?: string | null;
   is_bot: boolean;
   is_active?: boolean;
+  /** 100 owner, 200 administrator, 300 moderator, 400 member, 600 guest. */
+  role?: number;
+  /** An IANA time zone name; empty when the user set none. */
+  timezone?: string;
+  date_joined?: string;
+  /** The user's custom profile fields, by field id. */
+  profile_data?: Record<string, { value: string }>;
+};
+
+/** One entry of the register's `custom_profile_fields`. */
+export type CustomProfileField = {
+  id: number;
+  /** See `profile-fields.ts` for what the numbers mean. */
+  type: number;
+  name: string;
+  order: number;
+  /** JSON, for the kinds of field that need settings. */
+  field_data?: string;
 };
 
 /** One entry of the register's `recent_private_conversations`. */

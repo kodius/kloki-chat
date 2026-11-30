@@ -68,7 +68,13 @@ export const MenuScreen = () => {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ paddingBottom: 32 }}
     >
-      <View className="flex-row items-center gap-3 px-screen py-3">
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          router.push(`/account/${store.accountId}/user/${store.selfUserId}`)
+        }
+        className="flex-row items-center gap-3 px-screen py-3 active:opacity-60"
+      >
         <UserAvatar userId={store.selfUserId} size={52} />
         <View className="flex-1">
           <_Text variant="heading" numberOfLines={1}>
@@ -78,7 +84,7 @@ export const MenuScreen = () => {
             {store.realmName} · {store.selfEmail}
           </_Text>
         </View>
-      </View>
+      </Pressable>
 
       <Section>
         <Row

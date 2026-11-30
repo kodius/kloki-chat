@@ -445,8 +445,21 @@ Unsupported constructs fall back to the TeX source.
 
 ### Acceptance criteria
 
-- [ ] Presence and status changes made on the web show here, live.
-- [ ] A new group DM opens the right narrow and sends.
+- [x] Presence and status changes made on the web show here, live. (A status set from this app came back as a `user_status` event and showed on the profile, then was cleared the same way; presence showed "Active now" from the server's answer to the app's own ping. Neither was changed from the web or by another user.)
+- [ ] A new group DM opens the right narrow and sends. **Opening was checked** (people picked, the conversation opened under the right title); **sending wasn't**: everyone else on the dev realm is a real person. Which narrow a set of people makes, and that a message sent to it goes to all of them, is covered by tests.
+
+### Decisions made here
+
+- **Presence is asked for, not listened for**: every ping interval, while the app is in front, one request says this user is active and brings back everyone's last-seen times; the `presence` events are not used. As in the Flutter app. A dot on a photo is green for active, a ring for idle, absent for away.
+- **A profile** is a screen under the account (`user/[userId]`): photo with presence, name, status, role, local time, e-mail, the realm's custom profile fields (text, choice, date, link, people, external account, pronouns), and a button to the DM. One's own has "Set a status" too. It opens from a sender's photo in a message list, and from the Menu.
+- **Setting a status** is a modal: text, an emoji found by name, and seven ready-made ones; "Clear" when one is set.
+- **A new DM** is a modal with the native search bar and a list of people to tick; the picked names and "Open" sit above the list, since iOS puts a modal's search bar at the bottom and hides the header while it is in use.
+- **Not shown yet**: a status beside a name in lists and message rows; who is in a user group on a mention.
+
+### Not checked
+
+- **Custom profile fields on screen**: the test account has none; their reading is covered by tests.
+- **Android**, as before.
 
 ---
 

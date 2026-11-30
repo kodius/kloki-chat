@@ -1,3 +1,5 @@
+import { AppState } from "react-native";
+
 import { PerAccountStore } from "@/features/account-store/store/per-account-store";
 import { UpdateMachine } from "@/features/account-store/store/update-machine";
 import {
@@ -20,6 +22,7 @@ import {
   subscribe,
   unsubscribe,
 } from "@/lib/zulip/routes/channels";
+import { updatePresence, updateStatus } from "@/lib/zulip/routes/users";
 import { getEvents, registerQueue } from "@/lib/zulip/routes/events";
 import { fetchEmojiData, getFileTemporaryUrl } from "@/lib/zulip/routes/files";
 import {
@@ -215,7 +218,12 @@ class GlobalStore extends Notifier {
                 : { op, channelId: narrow.channelId, topic: narrow.topic },
             ).catch(() => {}),
           fetchEmojiData: (url) => fetchEmojiData(url),
+          presenceApi: {
+            ping: (newUserInput) => updatePresence(api, { newUserInput }),
+            isForeground: () => AppState.currentState === "active",
+          },
           actions: {
+            setStatus: (status) => updateStatus(api, status),
             addReaction: (messageId, emoji) =>
               addReaction(api, messageId, emoji),
             removeReaction: (messageId, emoji) =>
@@ -283,7 +291,10 @@ class GlobalStore extends Notifier {
 
   /** The app came to the foreground: retry now whatever was backing off. */
   wakeAll(): void {
-    for (const machine of this.machines.values()) machine.wake();
+    for (const machine of this.machines.values()) {
+      machine.wake();
+      if (machine.state.status === "ready") machine.state.store.presence.wake();
+    }
   }
 
   private disposeMachine(accountId: number): void {

@@ -42,6 +42,8 @@ export default function AccountLayout() {
           options={{ presentation: "modal" }}
         />
         <Stack.Screen name="rename-topic" options={{ presentation: "modal" }} />
+        <Stack.Screen name="set-status" options={{ presentation: "modal" }} />
+        <Stack.Screen name="new-dm" options={{ presentation: "modal" }} />
         <Stack.Screen
           name="lightbox"
           options={{

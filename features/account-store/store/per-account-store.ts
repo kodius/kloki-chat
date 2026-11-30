@@ -1,6 +1,7 @@
 import { Notifier } from "../../../lib/store/notifier.ts";
 import type {
   ChannelTopic,
+  CustomProfileField,
   InitialSnapshot,
   Message,
   Reaction,
@@ -16,12 +17,14 @@ import {
   type MessagesApi,
 } from "../../messages/store/message-store.ts";
 import { Outbox } from "../../messages/store/outbox.ts";
+import { Presence, type UserPresence } from "../../presence/store/presence.ts";
 import { SavedSnippets } from "../../snippets/store/saved-snippets.ts";
 import {
   TypingNotifier,
   TypingStatus,
 } from "../../typing/store/typing-status.ts";
 import { UserGroupStore } from "../../user-groups/store/user-group-store.ts";
+import { UserStatusStore } from "../../user-status/store/user-status.ts";
 import { Unreads } from "../../unreads/store/unreads.ts";
 import { UserStore } from "../../users/store/user-store.ts";
 
@@ -76,6 +79,11 @@ export type ActionsApi = {
   sendSubmessage: (messageId: number, content: string) => Promise<void>;
   /** The id of the newest message in the narrow; null if it is empty. */
   newestMessageId: (narrow: Narrow) => Promise<number | null>;
+  /** Sets the user's own status; null for the emoji, or "" for the text, clears it. */
+  setStatus: (status: {
+    text: string;
+    emoji: { name: string; code: string; reactionType: string } | null;
+  }) => Promise<void>;
 };
 
 export type ReactionEmoji = Pick<
@@ -96,6 +104,7 @@ const OFFLINE_ACTIONS: ActionsApi = {
   reportMessage: offline,
   sendSubmessage: offline,
   newestMessageId: offline,
+  setStatus: offline,
 };
 
 /** How many events the debug log keeps. */
@@ -157,6 +166,10 @@ export class PerAccountStore extends Notifier {
   readonly userGroups: UserGroupStore;
   readonly emoji: EmojiStore;
   readonly savedSnippets: SavedSnippets;
+  readonly presence: Presence;
+  readonly userStatus: UserStatusStore;
+  /** The fields the realm added to profiles, as the server lists them. */
+  customProfileFields: CustomProfileField[];
   /** The largest file the realm takes, in bytes; 0 when it takes none. */
   readonly maxUploadBytes: number;
   /** Who is typing where. */
@@ -182,6 +195,10 @@ export class PerAccountStore extends Notifier {
     messagesApi?: MessagesApi;
     channelsApi?: ChannelsApi;
     actions?: ActionsApi;
+    presenceApi?: {
+      ping: (newUserInput: boolean) => Promise<Record<string, UserPresence>>;
+      isForeground: () => boolean;
+    };
     fetchEmojiData?: (url: string) => Promise<Record<string, string[]>>;
     sendTypingStatus?: (narrow: SendableNarrow, op: "start" | "stop") => void;
     getFileTemporaryUrl?: PerAccountStore["getFileTemporaryUrl"];
@@ -219,6 +236,19 @@ export class PerAccountStore extends Notifier {
       channels: this.channels,
     });
     this.userGroups = new UserGroupStore(snapshot);
+    this.userStatus = new UserStatusStore(snapshot.user_status);
+    this.customProfileFields = snapshot.custom_profile_fields ?? [];
+    this.presence = new Presence({
+      initial: snapshot.presences,
+      offlineThresholdSeconds:
+        snapshot.server_presence_offline_threshold_seconds ?? 140,
+      pingIntervalMs:
+        (snapshot.server_presence_ping_interval_seconds ?? 60) * 1000,
+      ping:
+        init.presenceApi?.ping ?? (() => Promise.reject(new Error("offline"))),
+      isForeground: init.presenceApi?.isForeground ?? (() => false),
+    });
+    if (init.presenceApi) this.presence.start();
     this.savedSnippets = new SavedSnippets(snapshot);
     this.maxUploadBytes =
       (snapshot.max_file_upload_size_mib ?? 0) * 1024 * 1024;
@@ -286,6 +316,7 @@ export class PerAccountStore extends Notifier {
     this.topics.dispose();
     this.typing.dispose();
     this.emoji.dispose();
+    this.presence.dispose();
     this.typingNotifier.dispose();
   }
 
@@ -316,6 +347,14 @@ export class PerAccountStore extends Notifier {
       case "update_message_flags":
         this.messages.handleUpdateMessageFlagsEvent(event);
         this.unreads.handleUpdateMessageFlagsEvent(event);
+        break;
+      case "user_status":
+        this.userStatus.handleUserStatusEvent(event);
+        break;
+      case "custom_profile_fields":
+        if (Array.isArray(event.fields)) {
+          this.customProfileFields = event.fields as CustomProfileField[];
+        }
         break;
       case "user_group":
         this.userGroups.handleUserGroupEvent(event);

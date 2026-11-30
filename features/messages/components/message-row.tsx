@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { Star } from "lucide-react-native";
 import { memo } from "react";
 import { Pressable, View } from "react-native";
@@ -40,6 +41,7 @@ export const MessageRow = memo(function MessageRow(props: Props) {
   const { locale } = useLocale();
   const starColor = useThemeColor("--amber");
   const store = usePerAccountStore();
+  const router = useRouter();
   const { item } = props;
 
   const senderId =
@@ -69,11 +71,19 @@ export const MessageRow = memo(function MessageRow(props: Props) {
     >
       <View style={{ width: AVATAR_SIZE }}>
         {item.showSender ? (
-          <UserAvatar
-            userId={senderId}
-            size={AVATAR_SIZE}
-            fallbackName={senderName}
-          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={senderName}
+            onPress={() =>
+              router.push(`/account/${store.accountId}/user/${senderId}`)
+            }
+          >
+            <UserAvatar
+              userId={senderId}
+              size={AVATAR_SIZE}
+              fallbackName={senderName}
+            />
+          </Pressable>
         ) : null}
       </View>
       <View className="flex-1">

@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Users } from "lucide-react-native";
+import { SquarePen, Users } from "lucide-react-native";
 import { FlatList, Pressable, View } from "react-native";
 
 import { _Text } from "@/components/ui/text";
@@ -10,6 +10,8 @@ import {
   narrowPath,
   otherRecipientIds,
 } from "@/features/messages/helpers/narrow";
+import { HeaderAction } from "@/features/navigation/components/header-action";
+import { PresenceDot } from "@/features/presence/components/presence-dot";
 import { UnreadBadge } from "@/features/unreads/components/unread-badge";
 import { UserAvatar } from "@/features/users/components/user-avatar";
 import { useThemeColor } from "@/hooks/use-theme-color";
@@ -29,6 +31,12 @@ export const DmListScreen = () => {
 
   return (
     <>
+      <HeaderAction
+        label={m.newDm.title}
+        sf="square.and.pencil"
+        icon={SquarePen}
+        onPress={() => router.push(`/account/${store.accountId}/new-dm`)}
+      />
       <FlatList
         data={store.recentDms.sorted}
         keyExtractor={(entry) => entry.narrow.key}
@@ -54,10 +62,13 @@ export const DmListScreen = () => {
                   <Users size={20} color={iconColor} />
                 </View>
               ) : (
-                <UserAvatar
-                  userId={others[0] ?? store.selfUserId}
-                  size={AVATAR_SIZE}
-                />
+                <View>
+                  <UserAvatar
+                    userId={others[0] ?? store.selfUserId}
+                    size={AVATAR_SIZE}
+                  />
+                  <PresenceDot userId={others[0] ?? store.selfUserId} />
+                </View>
               )}
               <_Text variant="subheading" className="flex-1" numberOfLines={1}>
                 {conversationTitle(store, item.narrow, m.dms.you)}

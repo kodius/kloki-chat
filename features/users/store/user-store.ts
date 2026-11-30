@@ -11,6 +11,11 @@ export type User = {
   avatarUrl: string | null;
   isBot: boolean;
   isActive: boolean;
+  /** 100 owner, 200 administrator, 300 moderator, 400 member, 600 guest. */
+  role: number | null;
+  timezone: string;
+  dateJoined: string | null;
+  profileData: Record<string, { value: string }>;
 };
 
 const toUser = (user: ZulipUser, isActive: boolean): User => ({
@@ -20,6 +25,10 @@ const toUser = (user: ZulipUser, isActive: boolean): User => ({
   avatarUrl: user.avatar_url ?? null,
   isBot: user.is_bot,
   isActive: user.is_active ?? isActive,
+  role: user.role ?? null,
+  timezone: user.timezone ?? "",
+  dateJoined: user.date_joined ?? null,
+  profileData: user.profile_data ?? {},
 });
 
 /** The realm's users, active or not, and the cross-realm bots. */
@@ -72,5 +81,16 @@ export class UserStore {
         typeof person.avatar_url === "string" ? person.avatar_url : null;
     }
     if (typeof person.is_active === "boolean") user.isActive = person.is_active;
+    if (typeof person.role === "number") user.role = person.role;
+    if (typeof person.timezone === "string") user.timezone = person.timezone;
+    const field = person.custom_profile_field as
+      { id?: unknown; value?: unknown } | undefined;
+    if (field && typeof field.id === "number") {
+      const data = { ...user.profileData };
+      if (typeof field.value === "string" && field.value !== "") {
+        data[field.id] = { value: field.value };
+      } else delete data[field.id];
+      user.profileData = data;
+    }
   }
 }
