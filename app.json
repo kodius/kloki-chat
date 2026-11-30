@@ -290,7 +290,15 @@
       "./plugins/with-android-signing",
       "./plugins/with-key-window-appearance",
       "@react-native-firebase/app",
-      "./plugins/with-notifee-maven"
+      "./plugins/with-notifee-maven",
+      [
+        "expo-share-intent",
+        {
+          "disableIOS": true,
+          "androidIntentFilters": ["*/*"],
+          "androidMultiIntentFilters": ["*/*"]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

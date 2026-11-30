@@ -264,6 +264,15 @@ export const en = {
     invisibleModeHint: "Others don't see when you are active.",
     invisibleModeFailed: "Couldn't change invisible mode. Try again.",
   },
+  share: {
+    title: "Share to chat",
+    pickAccount: "Share with which organization?",
+    to: "To",
+    addText: "Add a message",
+    send: "Send",
+    uploading: "Uploading {current} of {total}…",
+    failed: "Couldn't send it. Try again.",
+  },
   conversation: {
     topicPlaceholder: "Topic",
     composeChannelPlaceholder: "Message #{name}",

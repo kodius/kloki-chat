@@ -267,6 +267,15 @@ export const hr: Messages = {
     invisibleModeHint: "Drugi ne vide kad si aktivan.",
     invisibleModeFailed: "Nevidljivi način nije promijenjen. Pokušaj ponovno.",
   },
+  share: {
+    title: "Podijeli u chat",
+    pickAccount: "S kojom organizacijom podijeliti?",
+    to: "Za",
+    addText: "Dodaj poruku",
+    send: "Pošalji",
+    uploading: "Učitavam {current} od {total}…",
+    failed: "Slanje nije uspjelo. Pokušaj ponovno.",
+  },
   conversation: {
     topicPlaceholder: "Tema",
     composeChannelPlaceholder: "Poruka u #{name}",

@@ -100,6 +100,11 @@
     "license": "MIT"
   },
   {
+    "name": "expo-share-intent",
+    "version": "8.0.1",
+    "license": "MIT"
+  },
+  {
     "name": "expo-splash-screen",
     "version": "57.0.12",
     "license": "MIT"

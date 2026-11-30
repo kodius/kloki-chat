@@ -560,8 +560,14 @@ None of the four can be checked from here: only production realms send notificat
 
 ### Acceptance criteria
 
-- [ ] Sharing a photo from the gallery into a topic sends it with the photo attached, on both platforms.
-- [ ] With several accounts, the user picks the account first.
+- [ ] Sharing a photo from the gallery into a topic sends it with the photo attached, on both platforms. **Android: built, not run** (no Android device or working emulator here). **iOS: not built**, see below. What was run, on the iOS simulator with shared text put in by hand: the screens that pick where it goes, sending, and landing in the conversation.
+- [x] With several accounts, the user picks the account first. (Built: with one account the step is skipped, which is what was seen; the list for several wasn't, with one test account.)
+
+### Decisions made here
+
+- **Android only, for now, as in the Flutter app**, which takes shares on Android and has no iOS share extension. An iOS extension is a second app target with its own bundle id, provisioning profile and app group in the Apple developer account: a change to the store app's identity, **to be decided by Dino** before it is built. The library used (`expo-share-intent`) can make it; it is switched off (`disableIOS`).
+- **The flow**: what was shared (text, a link, files) is held until sent or cancelled; pick the account if there are several; pick a channel (then its topic, with the channel's topics offered) or a DM conversation; add or change the text; send. Files are uploaded first, one after another, and the message links them. Then the conversation opens, over the account's home.
+- A file larger than the realm takes is refused before anything is uploaded.
 
 ---
 
