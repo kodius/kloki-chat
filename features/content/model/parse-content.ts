@@ -1,5 +1,6 @@
 import { parseDocument } from "htmlparser2";
 
+import { parseKatexHtml, type KatexNode } from "./katex.ts";
 import type {
   BlockNode,
   CodeSpan,
@@ -94,6 +95,15 @@ const parseMention = (node: Dom): InlineNode | null => {
   };
 };
 
+/** A formula laid out, if this app can draw all of it. */
+const katexOf = (node: Dom): KatexNode[] | null => {
+  const html = find(
+    node,
+    (child) => isTag(child, "span") && hasClass(child, "katex-html"),
+  );
+  return html ? parseKatexHtml(html) : null;
+};
+
 /** The TeX a rendered formula was made from, which KaTeX keeps beside it. */
 const texOf = (node: Dom): string | null => {
   const annotation = find(
@@ -162,7 +172,9 @@ const parseInline = (node: Dom): InlineNode[] => {
       }
       if (hasClass(node, "katex")) {
         const tex = texOf(node);
-        if (tex !== null) return [{ kind: "mathInline", tex }];
+        if (tex !== null) {
+          return [{ kind: "mathInline", tex, katex: katexOf(node) }];
+        }
       }
       break;
     }
@@ -426,7 +438,7 @@ const parseParagraph = (children: Dom[]): BlockNode[] => {
     const tex = texOf(child);
     blocks.push(
       tex !== null
-        ? { kind: "mathBlock", tex }
+        ? { kind: "mathBlock", tex, katex: katexOf(child) }
         : { kind: "unimplementedBlock", text: textOf(child) },
     );
   }

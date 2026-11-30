@@ -326,16 +326,31 @@ describe("other inline content", () => {
     }
   });
 
-  test("inline math keeps its TeX", () => {
-    assert.deepEqual(
-      inline(
-        '<p><span class="katex">' +
-          '<span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi></mrow>' +
-          '<annotation encoding="application/x-tex"> \\lambda </annotation></semantics></math></span>' +
-          '<span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span></p>',
-      ),
-      { kind: "mathInline", tex: "\\lambda" },
+  test("inline math keeps its TeX, and is laid out", () => {
+    const node = inline(
+      '<p><span class="katex">' +
+        '<span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi></mrow>' +
+        '<annotation encoding="application/x-tex"> \\lambda </annotation></semantics></math></span>' +
+        '<span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span></p>',
     );
+    assert.equal(node.kind, "mathInline");
+    assert.equal(node.kind === "mathInline" && node.tex, "\\lambda");
+    assert.deepEqual(node.kind === "mathInline" && node.katex, [
+      {
+        kind: "span",
+        styles: {},
+        text: null,
+        nodes: [
+          { kind: "strut", heightEm: 0.6944, verticalAlignEm: null },
+          {
+            kind: "span",
+            styles: { fontFamily: "KaTeX_Math", italic: true },
+            text: "λ",
+            nodes: null,
+          },
+        ],
+      },
+    ]);
   });
 });
 
@@ -572,31 +587,44 @@ describe("math blocks", () => {
     '<span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>x</mi></mrow>' +
     `<annotation encoding="application/x-tex">${tex}</annotation></semantics></math></span>` +
     '<span class="katex-html" aria-hidden="true"><span class="base"><span class="mord mathnormal">x</span></span></span></span></span>';
+  /** Kinds, and the TeX of the formulas. */
+  const shape = (blocks: ReturnType<typeof parseContent>): unknown[] =>
+    blocks.map((block) =>
+      block.kind === "mathBlock"
+        ? `math:${block.tex}`
+        : block.kind === "quote"
+          ? shape(block.children)
+          : block.kind,
+    );
 
-  test("one formula", () => {
-    assert.deepEqual(parseContent(`<p>${display("\\lambda")}</p>`), [
-      { kind: "mathBlock", tex: "\\lambda" },
-    ]);
+  test("one formula, laid out", () => {
+    const [block] = parseContent(`<p>${display("\\lambda")}</p>`);
+    assert.equal(block.kind, "mathBlock");
+    assert.equal(block.kind === "mathBlock" && block.tex, "\\lambda");
+    assert.equal(block.kind === "mathBlock" && block.katex?.length, 1);
   });
 
   test("several in one paragraph, and in a quote", () => {
     const html = `<p>${display("a")}<br>\n${display("b")}</p>`;
-    const expected = [
-      { kind: "mathBlock", tex: "a" },
-      { kind: "mathBlock", tex: "b" },
-    ];
-    assert.deepEqual(parseContent(html), expected);
-    assert.deepEqual(parseContent(`<blockquote>\n${html}\n</blockquote>`), [
-      { kind: "quote", children: expected },
-    ]);
+    assert.deepEqual(shape(parseContent(html)), ["math:a", "math:b"]);
+    assert.deepEqual(
+      shape(parseContent(`<blockquote>\n${html}\n</blockquote>`)),
+      [["math:a", "math:b"]],
+    );
   });
 
   test("text around a formula stays, as paragraphs", () => {
-    assert.deepEqual(parseContent(`<p>before${display("a")}after</p>`), [
-      paragraph(text("before")),
-      { kind: "mathBlock", tex: "a" },
-      paragraph(text("after")),
+    assert.deepEqual(shape(parseContent(`<p>before${display("a")}after</p>`)), [
+      "paragraph",
+      "math:a",
+      "paragraph",
     ]);
+  });
+
+  test("a formula with something this app can't draw keeps only its TeX", () => {
+    const html = display("x").replace("mord mathnormal", "mord mfrac");
+    const [block] = parseContent(`<p>${html}</p>`);
+    assert.deepEqual(block, { kind: "mathBlock", tex: "x", katex: null });
   });
 });
 

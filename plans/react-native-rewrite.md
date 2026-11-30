@@ -333,8 +333,21 @@ Unsupported constructs fall back to the TeX source.
 
 ### Acceptance criteria
 
-- [ ] The KaTeX fixtures from the Flutter tests render visually close to the web.
-- [ ] Unsupported math shows its source, not a blank or a crash.
+- [x] The KaTeX fixtures from the Flutter tests render visually close to the web. (All 18 parse, checked in tests against their HTML. The same formulas were sent on dev and looked at on the iOS simulator, light and dark: sizes, big delimiters, superscripts and subscripts, a raised box, the KaTeX and LaTeX logos, colors, font families, spacing. Not compared pixel by pixel with the web.)
+- [x] Unsupported math shows its source, not a blank or a crash.
+
+### Decisions made here
+
+- **The supported set is the Flutter app's**: font classes, sizes, big delimiters, operator symbols, spacing, struts, vlists (superscripts, subscripts, raised boxes), negative margins, colors, null delimiters. Anything else in a formula makes the whole formula fall back to its TeX source; nothing is drawn half right. Not drawn, as in the Flutter app: **fractions, roots, `\neq` and other overlaid symbols, operators with limits, matrices**.
+- **Layout is flex rows aligned on the text baseline.** A strut is an empty view whose bottom is the baseline, with its depth as a bottom margin. A vlist is a strut for its own extent beside its rows, each hung from the baseline by KaTeX's own offset; a row is given a real height that a negative margin takes back, because a row of no height drew nothing.
+- **Glyphs keep their font's own line height**: with KaTeX's 1.2 forced on them, the large delimiter fonts lost their baseline.
+- **Inline math is a view inside the text**, pushed down by the formula's depth, since a view in text stands on the baseline.
+- The KaTeX fonts (20 files, MIT) are in `assets/fonts/katex/` and registered natively, so this needed a new native build.
+
+### Not checked
+
+- **Android**: how a view sits inside text, and font matching by family, weight and style, are the parts that may differ there.
+- Very tall inline formulas may touch the line above; none of the supported constructs is tall enough to show it.
 
 ---
 

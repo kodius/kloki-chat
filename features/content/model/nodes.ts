@@ -1,3 +1,5 @@
+import type { KatexNode } from "./katex.ts";
+
 /**
  * A message's content as a tree, parsed from the HTML the server renders.
  *
@@ -47,7 +49,11 @@ export type InlineNode =
   | { kind: "imageEmoji"; src: string; alt: string }
   /** A moment, to show in the reader's own time zone. `datetime` is ISO, UTC. */
   | { kind: "globalTime"; datetime: string }
-  | { kind: "mathInline"; tex: string }
+  /**
+   * `katex` is the formula laid out, or null when it holds something this
+   * app can't draw: then `tex`, its source, is shown.
+   */
+  | { kind: "mathInline"; tex: string; katex: KatexNode[] | null }
   | { kind: "inlineImage"; image: ContentImage; alt: string | null }
   | { kind: "unimplementedInline"; text: string };
 
@@ -66,7 +72,7 @@ export type BlockNode =
   /** `header` is empty when the writer gave none. */
   | { kind: "spoiler"; header: BlockNode[]; content: BlockNode[] }
   | { kind: "codeBlock"; language: string | null; spans: CodeSpan[] }
-  | { kind: "mathBlock"; tex: string }
+  | { kind: "mathBlock"; tex: string; katex: KatexNode[] | null }
   /** One image preview, or several that came one after another. */
   | { kind: "imageList"; images: ContentImage[] }
   /** A video uploaded to the realm. */

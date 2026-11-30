@@ -57,7 +57,27 @@
               "./assets/fonts/Raleway_500Medium.ttf",
               "./assets/fonts/Raleway_600SemiBold.ttf",
               "./assets/fonts/Raleway_700Bold.ttf",
-              "./assets/fonts/Raleway_800ExtraBold.ttf"
+              "./assets/fonts/Raleway_800ExtraBold.ttf",
+              "./assets/fonts/katex/KaTeX_AMS-Regular.ttf",
+              "./assets/fonts/katex/KaTeX_Caligraphic-Bold.ttf",
+              "./assets/fonts/katex/KaTeX_Caligraphic-Regular.ttf",
+              "./assets/fonts/katex/KaTeX_Fraktur-Bold.ttf",
+              "./assets/fonts/katex/KaTeX_Fraktur-Regular.ttf",
+              "./assets/fonts/katex/KaTeX_Main-Bold.ttf",
+              "./assets/fonts/katex/KaTeX_Main-BoldItalic.ttf",
+              "./assets/fonts/katex/KaTeX_Main-Italic.ttf",
+              "./assets/fonts/katex/KaTeX_Main-Regular.ttf",
+              "./assets/fonts/katex/KaTeX_Math-BoldItalic.ttf",
+              "./assets/fonts/katex/KaTeX_Math-Italic.ttf",
+              "./assets/fonts/katex/KaTeX_SansSerif-Bold.ttf",
+              "./assets/fonts/katex/KaTeX_SansSerif-Italic.ttf",
+              "./assets/fonts/katex/KaTeX_SansSerif-Regular.ttf",
+              "./assets/fonts/katex/KaTeX_Script-Regular.ttf",
+              "./assets/fonts/katex/KaTeX_Size1-Regular.ttf",
+              "./assets/fonts/katex/KaTeX_Size2-Regular.ttf",
+              "./assets/fonts/katex/KaTeX_Size3-Regular.ttf",
+              "./assets/fonts/katex/KaTeX_Size4-Regular.ttf",
+              "./assets/fonts/katex/KaTeX_Typewriter-Regular.ttf"
             ]
           },
           "android": {
@@ -84,6 +104,151 @@
                   {
                     "path": "./assets/fonts/Raleway_800ExtraBold.ttf",
                     "weight": 800
+                  }
+                ]
+              },
+              {
+                "fontFamily": "KaTeX_AMS",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_AMS-Regular.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "KaTeX_Caligraphic",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Caligraphic-Bold.ttf",
+                    "weight": 700
+                  },
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Caligraphic-Regular.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "KaTeX_Fraktur",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Fraktur-Bold.ttf",
+                    "weight": 700
+                  },
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Fraktur-Regular.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "KaTeX_Main",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Main-Bold.ttf",
+                    "weight": 700
+                  },
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Main-BoldItalic.ttf",
+                    "weight": 700,
+                    "style": "italic"
+                  },
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Main-Italic.ttf",
+                    "weight": 400,
+                    "style": "italic"
+                  },
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Main-Regular.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "KaTeX_Math",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Math-BoldItalic.ttf",
+                    "weight": 700,
+                    "style": "italic"
+                  },
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Math-Italic.ttf",
+                    "weight": 400,
+                    "style": "italic"
+                  }
+                ]
+              },
+              {
+                "fontFamily": "KaTeX_SansSerif",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_SansSerif-Bold.ttf",
+                    "weight": 700
+                  },
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_SansSerif-Italic.ttf",
+                    "weight": 400,
+                    "style": "italic"
+                  },
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_SansSerif-Regular.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "KaTeX_Script",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Script-Regular.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "KaTeX_Size1",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Size1-Regular.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "KaTeX_Size2",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Size2-Regular.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "KaTeX_Size3",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Size3-Regular.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "KaTeX_Size4",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Size4-Regular.ttf",
+                    "weight": 400
+                  }
+                ]
+              },
+              {
+                "fontFamily": "KaTeX_Typewriter",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/katex/KaTeX_Typewriter-Regular.ttf",
+                    "weight": 400
                   }
                 ]
               }

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from "lucide-react-native";
 import { memo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
+import { BlockMath, InlineMath } from "@/features/content/components/katex";
 import {
   EmbedVideo,
   ImageList,
@@ -95,7 +96,16 @@ const Block = ({ node, theme, context }: BlockProps) => {
     case "spoiler":
       return <Spoiler node={node} theme={theme} context={context} />;
     case "mathBlock":
-      // Until formulas are drawn: their source, as code.
+      if (node.katex) {
+        return (
+          <BlockMath
+            nodes={node.katex}
+            fontSize={theme.text.fontSize ?? 16}
+            color={String(theme.text.color)}
+          />
+        );
+      }
+      // Something in it this app can't draw: its source, as code.
       return (
         <ScrollView
           horizontal
@@ -267,6 +277,16 @@ const renderInline = (
         </Text>
       );
     case "mathInline":
+      if (node.katex) {
+        return (
+          <InlineMath
+            key={key}
+            nodes={node.katex}
+            fontSize={theme.text.fontSize ?? 16}
+            color={String(theme.text.color)}
+          />
+        );
+      }
       return (
         <Text key={key} style={theme.inlineCode}>
           {node.tex}
