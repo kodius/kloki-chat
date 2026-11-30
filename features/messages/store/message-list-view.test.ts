@@ -501,3 +501,93 @@ describe("edits, moves and deletions", () => {
     assert.deepEqual(ids(view.messages), [messages[1].id]);
   });
 });
+
+describe("reactions, poll events and a topic that moves", () => {
+  const dev = stream({ name: "dev" });
+  const open = async (viewNarrow: Narrow, messages: Message[]) => {
+    const view = new MessageListView({
+      narrow: viewNarrow,
+      selfUserId: self,
+      getMessages: async () => ({
+        messages,
+        anchor: FAR,
+        foundOldest: true,
+        foundNewest: true,
+      }),
+    });
+    await view.fetchInitial();
+    return view;
+  };
+  const reaction = (op: string, messageId: number, userId: number) =>
+    ({
+      id: 1,
+      type: "reaction",
+      op,
+      message_id: messageId,
+      user_id: userId,
+      emoji_name: "+1",
+      emoji_code: "1f44d",
+      reaction_type: "unicode_emoji",
+    }) as never;
+
+  test("a reaction is added to its message, and taken off", async () => {
+    const [first, second] = [
+      dmMessage(otherUser, [selfUser]),
+      dmMessage(otherUser, [selfUser]),
+    ];
+    const view = await open(narrow, [first, second]);
+    view.handleReaction(reaction("add", second.id, 11));
+    assert.equal(view.messages[1].reactions?.length, 1);
+    assert.equal(view.messages[0], first);
+    const version = view.version;
+    // Twice the same, or for a message not here: nothing to tell anyone.
+    view.handleReaction(reaction("add", second.id, 11));
+    view.handleReaction(reaction("add", 1, 11));
+    assert.equal(view.version, version);
+    view.handleReaction(reaction("remove", second.id, 11));
+    assert.deepEqual(view.messages[1].reactions, []);
+  });
+
+  test("a submessage is added to its message once", async () => {
+    const message = dmMessage(otherUser, [selfUser]);
+    const view = await open(narrow, [message]);
+    const event = {
+      id: 1,
+      type: "submessage",
+      submessage_id: 9,
+      message_id: message.id,
+      sender_id: 11,
+      msg_type: "widget",
+      content: '{"type":"vote","key":"canned,0","vote":1}',
+    } as never;
+    view.handleSubmessage(event);
+    view.handleSubmessage(event);
+    assert.deepEqual(
+      view.messages[0].submessages?.map((submessage) => submessage.id),
+      [9],
+    );
+  });
+
+  test("a topic renamed while open says where it went", async () => {
+    const message = streamMessage(otherUser, dev, "plans");
+    const view = await open(topicNarrow(dev.stream_id, "Plans"), [message]);
+    const move = (propagate: string) =>
+      ({
+        id: 1,
+        type: "update_message",
+        message_id: message.id,
+        message_ids: [message.id],
+        stream_id: dev.stream_id,
+        orig_subject: "plans",
+        subject: "roadmap",
+        propagate_mode: propagate,
+      }) as never;
+    const one = await open(topicNarrow(dev.stream_id, "Plans"), [message]);
+    one.handleUpdateMessage(move("change_one"));
+    assert.equal(one.movedTo, null);
+
+    view.handleUpdateMessage(move("change_all"));
+    assert.equal(view.movedTo?.key, topicNarrow(dev.stream_id, "roadmap").key);
+    assert.deepEqual(view.messages, []);
+  });
+});

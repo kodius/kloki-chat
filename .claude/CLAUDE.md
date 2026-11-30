@@ -112,6 +112,9 @@ iOS is the reference for how it should feel; Android gets its own native equival
 - **Composing** (`features/compose/`): one `ComposeBox` for every narrow that takes messages.
   What a completion is and how its results are ranked is pure and tested
   (`features/autocomplete/model/`); the box only shows it.
+- **Actions** (`store.actions`): what the user asks the server to change (react, star, mute,
+  rename a topic, vote). None changes the store; the event that follows does.
+  A message's actions are the `message-actions` sheet; a topic's and a channel's are `useTopicActions`.
 - **Settings** (`features/settings/`): the device's own choices, in `settingsStore`
   (loaded at launch, saved on change). Read with `useSettings`.
 - **Message content** (`features/content/`): the server's HTML is parsed into a node tree

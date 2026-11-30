@@ -172,3 +172,22 @@ export const parseNarrowLink = (
   // moved to: the closest this app comes is to look for it there.
   return { narrow, nearMessageId: nearMessageId ?? withId };
 };
+
+/**
+ * The URL of a conversation in the realm's web app, at a message: what a
+ * "link to this message" is.
+ */
+export const messageLink = (
+  realmUrl: string,
+  narrow:
+    | { kind: "dm"; allRecipientIds: number[] }
+    | { kind: "topic"; channelId: number; topic: string },
+  messageId: number,
+  channelName: string | null,
+): string => {
+  const where =
+    narrow.kind === "dm"
+      ? `dm/${narrow.allRecipientIds.join(",")}-${narrow.allRecipientIds.length > 2 ? "group" : "dm"}`
+      : `channel/${narrow.channelId}${channelName === null ? "" : `-${encodeHashComponent(channelName.replaceAll(" ", "-"))}`}/topic/${encodeHashComponent(narrow.topic)}`;
+  return `${realmUrl}/#narrow/${where}/near/${messageId}`;
+};

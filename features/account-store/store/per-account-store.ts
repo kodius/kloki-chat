@@ -3,6 +3,7 @@ import type {
   ChannelTopic,
   InitialSnapshot,
   Message,
+  Reaction,
   ZulipEvent,
 } from "../../../lib/zulip/types.ts";
 import { ChannelStore } from "../../channels/store/channel-store.ts";
@@ -45,6 +46,56 @@ const OFFLINE_CHANNELS_API: ChannelsApi = {
   getTopics: () => Promise.reject(new Error("offline")),
   subscribe: () => Promise.reject(new Error("offline")),
   unsubscribe: () => Promise.reject(new Error("offline")),
+};
+
+/**
+ * Requests that ask the server to change something. None changes the store:
+ * the change comes back as an event.
+ */
+export type ActionsApi = {
+  addReaction: (messageId: number, emoji: ReactionEmoji) => Promise<void>;
+  removeReaction: (messageId: number, emoji: ReactionEmoji) => Promise<void>;
+  setStarred: (messageId: number, starred: boolean) => Promise<void>;
+  /** Marks the message and all after it in the narrow as unread. */
+  markUnreadFrom: (narrow: Narrow, messageId: number) => Promise<void>;
+  /** Gives a whole topic another name; `messageId` is any message in it. */
+  renameTopic: (messageId: number, topic: string) => Promise<void>;
+  /** `policy` is one of `TOPIC_VISIBILITY`. */
+  setTopicVisibility: (
+    channelId: number,
+    topic: string,
+    policy: 0 | 1 | 2 | 3,
+  ) => Promise<void>;
+  setChannelMuted: (channelId: number, muted: boolean) => Promise<void>;
+  getReadReceipts: (messageId: number) => Promise<number[]>;
+  reportMessage: (
+    messageId: number,
+    reportType: string,
+    description: string,
+  ) => Promise<void>;
+  sendSubmessage: (messageId: number, content: string) => Promise<void>;
+  /** The id of the newest message in the narrow; null if it is empty. */
+  newestMessageId: (narrow: Narrow) => Promise<number | null>;
+};
+
+export type ReactionEmoji = Pick<
+  Reaction,
+  "emoji_name" | "emoji_code" | "reaction_type"
+>;
+
+const offline = () => Promise.reject(new Error("offline"));
+const OFFLINE_ACTIONS: ActionsApi = {
+  addReaction: offline,
+  removeReaction: offline,
+  setStarred: offline,
+  markUnreadFrom: offline,
+  renameTopic: offline,
+  setTopicVisibility: offline,
+  setChannelMuted: offline,
+  getReadReceipts: offline,
+  reportMessage: offline,
+  sendSubmessage: offline,
+  newestMessageId: offline,
 };
 
 /** How many events the debug log keeps. */
@@ -113,6 +164,8 @@ export class PerAccountStore extends Notifier {
   /** Tells the server when the user is typing. */
   readonly typingNotifier: TypingNotifier;
   readonly channelsApi: ChannelsApi;
+  /** What a user can do to a message, a topic or a channel. */
+  readonly actions: ActionsApi;
   /**
    * A short-lived URL, relative to the realm, at which an uploaded file can
    * be had without the account.
@@ -128,6 +181,7 @@ export class PerAccountStore extends Notifier {
     snapshot: InitialSnapshot;
     messagesApi?: MessagesApi;
     channelsApi?: ChannelsApi;
+    actions?: ActionsApi;
     fetchEmojiData?: (url: string) => Promise<Record<string, string[]>>;
     sendTypingStatus?: (narrow: SendableNarrow, op: "start" | "stop") => void;
     getFileTemporaryUrl?: PerAccountStore["getFileTemporaryUrl"];
@@ -154,6 +208,7 @@ export class PerAccountStore extends Notifier {
     this.emptyTopicDisplayName =
       snapshot.realm_empty_topic_display_name ?? "general chat";
     this.channelsApi = init.channelsApi ?? OFFLINE_CHANNELS_API;
+    this.actions = init.actions ?? OFFLINE_ACTIONS;
     this.getFileTemporaryUrl =
       init.getFileTemporaryUrl ?? (() => Promise.reject(new Error("offline")));
 
@@ -278,6 +333,12 @@ export class PerAccountStore extends Notifier {
         this.messages.handleUpdateMessageEvent(event);
         this.unreads.handleUpdateMessageEvent(event);
         this.topics.handleUpdateMessageEvent(event);
+        break;
+      case "reaction":
+        this.messages.handleReactionEvent(event);
+        break;
+      case "submessage":
+        this.messages.handleSubmessageEvent(event);
         break;
       case "delete_message":
         this.messages.handleDeleteMessageEvent(event);

@@ -10,6 +10,7 @@ import {
   isResolvedTopic,
   topicDisplayName,
 } from "@/features/channels/helpers/topic-display";
+import { useTopicActions } from "@/features/channels/hooks/use-topic-actions";
 import type { TopicEntry } from "@/features/channels/store/topics";
 import {
   channelNarrow,
@@ -30,6 +31,7 @@ export const TopicListScreen = (props: { channelId: number }) => {
   const store = usePerAccountStore();
   const topicsStore = useWatch(store.topics);
   const muted = useThemeColor("--muted-foreground");
+  const { topicActions } = useTopicActions();
   // The store whose fetch failed: a new store starts clean.
   const [failedStore, setFailedStore] = useState<unknown>(null);
   const failed = failedStore === store;
@@ -66,6 +68,7 @@ export const TopicListScreen = (props: { channelId: number }) => {
             <TopicRow
               channelId={channelId}
               topic={item}
+              onLongPress={() => topicActions(channelId, item.name)}
               onPress={() =>
                 router.push(
                   narrowPath(
@@ -111,6 +114,7 @@ const TopicRow = (props: {
   channelId: number;
   topic: TopicEntry;
   onPress: () => void;
+  onLongPress: () => void;
 }) => {
   const m = useMessages();
   const store = usePerAccountStore();
@@ -126,6 +130,7 @@ const TopicRow = (props: {
   return (
     <Pressable
       onPress={props.onPress}
+      onLongPress={props.onLongPress}
       className={cn(
         "min-h-11 flex-row items-center gap-2 px-screen py-2 active:bg-card",
         isMuted && "opacity-50",

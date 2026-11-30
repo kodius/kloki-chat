@@ -14,8 +14,11 @@ import {
   channelNarrow,
   dmNarrow,
   dmNarrowOfMessage,
+  COMBINED_NARROW,
   narrowContains,
+  narrowFromRouteParam,
   narrowOfMessage,
+  narrowToRouteParam,
   narrowPath,
   topicNarrow,
   narrowContainsMessage,
@@ -131,4 +134,35 @@ test("paths", () => {
     narrowPath(1, topicNarrow(5, "")),
     "/account/1/channel/5?topic=",
   );
+});
+
+test("round-trip through one route parameter", () => {
+  for (const narrow of [
+    dmNarrow([11, 12], self),
+    channelNarrow(5),
+    topicNarrow(5, "a: b / c"),
+    topicNarrow(5, ""),
+    COMBINED_NARROW,
+  ]) {
+    assert.equal(
+      narrowFromRouteParam(narrowToRouteParam(narrow), self)?.key,
+      narrow.key,
+    );
+  }
+  assert.equal(
+    narrowFromRouteParam("topic:5:a: b / c", self)?.kind === "topic" &&
+      (narrowFromRouteParam("topic:5:a: b / c", self) as { topic: string })
+        .topic,
+    "a: b / c",
+  );
+  for (const bad of [
+    undefined,
+    "",
+    "topic:x:y",
+    "channel:abc",
+    "dm:",
+    "what",
+  ]) {
+    assert.equal(narrowFromRouteParam(bad, self), null, String(bad));
+  }
 });

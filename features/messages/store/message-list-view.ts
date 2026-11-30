@@ -1,7 +1,18 @@
 import { BackoffMachine } from "../../../lib/backoff.ts";
 import { Notifier } from "../../../lib/store/notifier.ts";
-import type { Message, ZulipEvent } from "../../../lib/zulip/types.ts";
-import { narrowContainsMessage, type Narrow } from "../helpers/narrow.ts";
+import type {
+  Message,
+  Submessage,
+  ZulipEvent,
+} from "../../../lib/zulip/types.ts";
+import { applyReactionEvent } from "../../reactions/model/reactions.ts";
+import {
+  narrowContainsMessage,
+  topicKey,
+  topicNarrow,
+  type Narrow,
+  type TopicNarrow,
+} from "../helpers/narrow.ts";
 
 export const FETCH_BATCH_SIZE = 100;
 
@@ -72,6 +83,8 @@ export class MessageListView extends Notifier {
    * when a batch is prepended; see `buildListItems`.
    */
   readonly runStartIds = new Set<number>();
+  /** Where this list's topic went, when all of it was moved or renamed. */
+  movedTo: TopicNarrow | null = null;
 
   private readonly getMessages: (
     args: GetMessagesArgs,
@@ -249,6 +262,22 @@ export class MessageListView extends Notifier {
         : null;
     const moves = newChannelId !== null || newTopic !== null;
 
+    // A whole topic renamed or moved while it is open: say where it went,
+    // so that the screen can follow it rather than be left empty.
+    if (
+      moves &&
+      this.narrow.kind === "topic" &&
+      event.propagate_mode === "change_all" &&
+      event.stream_id === this.narrow.channelId &&
+      typeof event.orig_subject === "string" &&
+      topicKey(event.orig_subject) === topicKey(this.narrow.topic)
+    ) {
+      this.movedTo = topicNarrow(
+        newChannelId ?? this.narrow.channelId,
+        newTopic ?? this.narrow.topic,
+      );
+    }
+
     let changed = false;
     const next: Message[] = [];
     for (const message of this.messages) {
@@ -292,6 +321,53 @@ export class MessageListView extends Notifier {
     if (!changed) return;
     this.messages = next;
     this.notify();
+  }
+
+  /** Replaces one message by what `change` makes of it, if it is here. */
+  private updateMessage(
+    messageId: number,
+    change: (message: Message) => Message,
+  ): void {
+    const index = this.messages.findIndex(
+      (message) => message.id === messageId,
+    );
+    if (index === -1) return;
+    const updated = change(this.messages[index]);
+    if (updated === this.messages[index]) return;
+    this.messages = this.messages.map((message, at) =>
+      at === index ? updated : message,
+    );
+    this.notify();
+  }
+
+  /** https://zulip.com/api/get-events#reaction-add (and -remove) */
+  handleReaction(event: ZulipEvent): void {
+    this.updateMessage(event.message_id as number, (message) => {
+      const reactions = applyReactionEvent(message.reactions, event);
+      return reactions === message.reactions
+        ? message
+        : { ...message, reactions };
+    });
+  }
+
+  /** https://zulip.com/api/get-events#submessage */
+  handleSubmessage(event: ZulipEvent): void {
+    if (typeof event.content !== "string") return;
+    const submessage: Submessage = {
+      id: event.submessage_id as number,
+      message_id: event.message_id as number,
+      sender_id: event.sender_id as number,
+      msg_type: event.msg_type as string,
+      content: event.content,
+    };
+    this.updateMessage(submessage.message_id, (message) =>
+      (message.submessages ?? []).some((other) => other.id === submessage.id)
+        ? message
+        : {
+            ...message,
+            submessages: [...(message.submessages ?? []), submessage],
+          },
+    );
   }
 
   /** https://zulip.com/api/get-events#delete_message */

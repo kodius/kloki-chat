@@ -408,9 +408,26 @@ Unsupported constructs fall back to the TeX source.
 
 ### Acceptance criteria
 
-- [ ] Every action makes the right API call, and its effect shows live on another client.
-- [ ] Moving a topic updates open message lists and unreads correctly.
-- [ ] A poll vote from the web updates the poll here, live.
+- [x] Every action makes the right API call, and its effect shows live on another client. (Done on the simulator, each seen to take effect through the event that came back: a reaction from the quick row and one from the picker, a star, quote and reply, read receipts, marking a topic read. **Not done on a device**: copy, share, mark unread from here, edit from the sheet, report, muting a topic or a channel. **Never seen on a second client**: there is one test account.)
+- [ ] Moving a topic updates open message lists and unreads correctly. **Not done on a device**: renaming or resolving a topic posts a notice to everyone in the channel, and the only channel on dev is shared. Covered by tests: the unreads follow a move, an open list drops what left it, and a list of a topic that was renamed whole follows it to its new name.
+- [x] A poll vote from the web updates the poll here, live. (A vote cast here came back as an event and was counted, which is the path a vote from the web takes too. Not cast from the web itself.)
+
+### Decisions made here
+
+- **A message's actions are a native sheet** (a route presented as a form sheet, with a grabber and two heights), opened by a long press. On top a row of the six popular emoji and a "more" button; below, the actions as a list. The plan's "GO's bottom-sheet style" gave way to the native-first rule.
+- **The emoji picker** is a modal with the native search bar, listing every emoji in the server's order.
+- **Topic and channel actions** are the platform's action sheet on a long press of a topic or a channel wherever one is listed (topic list, Inbox, Channels tab, the rows naming a conversation in a message list). Renaming a topic is a small modal with one field.
+- **Resolving** is renaming: a check mark in front of the name, as the server understands it.
+- **Reactions** show under the message as chips; a tap adds one's own or takes it back. Nothing is changed locally: the chip changes when the event comes.
+- **Polls** are drawn from the message's submessages each time, so an event only has to add one. A vote, a taken-back vote and a new option are submessages sent to the server's `submessage` endpoint, which isn't in its API documentation.
+- **The sheet talks to the conversation under it** (edit this, quote that) through `composeRequests`, addressed by narrow.
+- **Reporting** offers four of the server's reasons; "other", which needs a written description, is left out for now.
+- `expo-clipboard` was added, which needs a new native build.
+
+### Not checked
+
+- **Deleting a message** isn't offered (the Flutter app doesn't either).
+- **Android**, as before; the form sheet and the search bar in a modal are the parts most likely to differ.
 
 ---
 

@@ -23,6 +23,18 @@ import {
 import { getEvents, registerQueue } from "@/lib/zulip/routes/events";
 import { fetchEmojiData, getFileTemporaryUrl } from "@/lib/zulip/routes/files";
 import {
+  addReaction,
+  getReadReceipts,
+  markUnreadFromMessage,
+  removeReaction,
+  renameTopic,
+  reportMessage,
+  sendSubmessage,
+  setChannelMuted,
+  updateMessageFlags,
+  updateUserTopic,
+} from "@/lib/zulip/routes/message-actions";
+import {
   editMessageContent,
   getMessages,
   getRawMessageContent,
@@ -203,6 +215,44 @@ class GlobalStore extends Notifier {
                 : { op, channelId: narrow.channelId, topic: narrow.topic },
             ).catch(() => {}),
           fetchEmojiData: (url) => fetchEmojiData(url),
+          actions: {
+            addReaction: (messageId, emoji) =>
+              addReaction(api, messageId, emoji),
+            removeReaction: (messageId, emoji) =>
+              removeReaction(api, messageId, emoji),
+            setStarred: (messageId, starred) =>
+              updateMessageFlags(api, {
+                messageIds: [messageId],
+                op: starred ? "add" : "remove",
+                flag: "starred",
+              }),
+            markUnreadFrom: (narrow, messageId) =>
+              markUnreadFromMessage(api, {
+                narrow: apiNarrow(narrow),
+                messageId,
+              }),
+            renameTopic: (messageId, topic) =>
+              renameTopic(api, { messageId, topic }),
+            setTopicVisibility: (channelId, topic, visibilityPolicy) =>
+              updateUserTopic(api, { channelId, topic, visibilityPolicy }),
+            setChannelMuted: (channelId, muted) =>
+              setChannelMuted(api, { channelId, muted }),
+            getReadReceipts: (messageId) => getReadReceipts(api, messageId),
+            reportMessage: (messageId, reportType, description) =>
+              reportMessage(api, { messageId, reportType, description }),
+            sendSubmessage: (messageId, content) =>
+              sendSubmessage(api, { messageId, content }),
+            newestMessageId: async (narrow) => {
+              const result = await getMessages(api, {
+                narrow: apiNarrow(narrow),
+                anchor: "newest",
+                includeAnchor: true,
+                numBefore: 1,
+                numAfter: 0,
+              });
+              return result.messages.at(-1)?.id ?? null;
+            },
+          },
           getFileTemporaryUrl: (file) => getFileTemporaryUrl(api, file),
           authHeaders: { Authorization: api.authorization ?? "" },
         });

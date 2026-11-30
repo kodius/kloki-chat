@@ -26,6 +26,23 @@ export default function AccountLayout() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
+          name="message-actions"
+          options={{
+            headerShown: false,
+            // The platform's own sheet: half the screen, or pulled up to all.
+            presentation: "formSheet",
+            sheetAllowedDetents: [0.6, 1],
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 20,
+          }}
+        />
+        <Stack.Screen name="emoji-picker" options={{ presentation: "modal" }} />
+        <Stack.Screen
+          name="read-receipts"
+          options={{ presentation: "modal" }}
+        />
+        <Stack.Screen name="rename-topic" options={{ presentation: "modal" }} />
+        <Stack.Screen
           name="lightbox"
           options={{
             headerShown: false,

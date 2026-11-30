@@ -9,6 +9,7 @@ import {
   isResolvedTopic,
   topicDisplayName,
 } from "@/features/channels/helpers/topic-display";
+import { useTopicActions } from "@/features/channels/hooks/use-topic-actions";
 import { conversationTitle } from "@/features/dms/helpers/conversation-title";
 import {
   narrowPath,
@@ -33,6 +34,7 @@ export const RecipientRow = ({ narrow, showChannel }: Props) => {
   const router = useRouter();
   const store = usePerAccountStore();
   const color = useThemeColor("--muted-foreground");
+  const { topicActions } = useTopicActions();
   const neutral = useThemeColor("--neutral-400");
 
   const channel =
@@ -44,6 +46,11 @@ export const RecipientRow = ({ narrow, showChannel }: Props) => {
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push(narrowPath(store.accountId, narrow))}
+      onLongPress={
+        narrow.kind === "topic"
+          ? () => topicActions(narrow.channelId, narrow.topic)
+          : undefined
+      }
       className="mx-screen mt-4 flex-row items-center gap-2 rounded-lg bg-card px-3 py-1.5 active:opacity-60"
     >
       {narrow.kind === "dm" ? (

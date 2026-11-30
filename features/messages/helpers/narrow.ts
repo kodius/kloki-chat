@@ -265,3 +265,40 @@ export const narrowPath = (
 /** A route's `near` parameter: a message id, or nothing usable. */
 export const nearFromParam = (param: string | undefined): number | null =>
   param !== undefined && /^\d+$/.test(param) ? Number(param) : null;
+
+/** A narrow as one route parameter, for a screen that is about a narrow. */
+export const narrowToRouteParam = (narrow: Narrow): string => {
+  switch (narrow.kind) {
+    case "dm":
+      return `dm:${narrowToParam(narrow)}`;
+    case "channel":
+      return `channel:${narrow.channelId}`;
+    case "topic":
+      return `topic:${narrow.channelId}:${narrow.topic}`;
+    default:
+      return narrow.kind;
+  }
+};
+
+export const narrowFromRouteParam = (
+  param: string | undefined,
+  selfUserId: number,
+): Narrow | null => {
+  if (param === undefined) return null;
+  if (param === "combined") return COMBINED_NARROW;
+  if (param === "mentions") return MENTIONS_NARROW;
+  if (param === "starred") return STARRED_NARROW;
+  const colon = param.indexOf(":");
+  const kind = param.slice(0, colon);
+  const rest = param.slice(colon + 1);
+  if (kind === "dm") return narrowFromParam(rest, selfUserId);
+  if (kind === "channel") {
+    return /^\d+$/.test(rest) ? channelNarrow(Number(rest)) : null;
+  }
+  if (kind === "topic") {
+    // The topic's name may hold colons itself: only the first one divides.
+    const match = /^(\d+):([\s\S]*)$/.exec(rest);
+    return match ? topicNarrow(Number(match[1]), match[2]) : null;
+  }
+  return null;
+};

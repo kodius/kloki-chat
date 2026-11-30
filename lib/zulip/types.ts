@@ -174,6 +174,28 @@ export type Message = {
   flags: string[];
   /** Seconds since the epoch; present once the content was edited. */
   last_edit_timestamp?: number;
+  reactions?: readonly Reaction[];
+  /** What makes the message a widget (a poll), and what was done to it. */
+  submessages?: readonly Submessage[];
+};
+
+/** One user's reaction with one emoji. */
+export type Reaction = {
+  emoji_name: string;
+  /** A Unicode emoji's code points, a realm emoji's id, or `zulip`. */
+  emoji_code: string;
+  reaction_type: "unicode_emoji" | "realm_emoji" | "zulip_extra_emoji";
+  user_id: number;
+};
+
+/** https://zulip.com/api/get-messages#response, `submessages`. */
+export type Submessage = {
+  id: number;
+  message_id: number;
+  sender_id: number;
+  msg_type: string;
+  /** JSON, as a string. */
+  content: string;
 };
 
 /**

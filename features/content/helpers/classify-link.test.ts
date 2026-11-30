@@ -9,7 +9,11 @@ import {
   topicNarrow,
 } from "../../messages/helpers/narrow.ts";
 import { classifyLink } from "./classify-link.ts";
-import { decodeHashComponent, type LinkContext } from "./internal-link.ts";
+import {
+  decodeHashComponent,
+  messageLink,
+  type LinkContext,
+} from "./internal-link.ts";
 
 const REALM = "https://kodius.chat.kloki.app";
 const channels = new Map([
@@ -188,4 +192,27 @@ test("decoding a fragment part", () => {
   assert.equal(decodeHashComponent("neko.20.C4.8Dudo"), "neko čudo");
   assert.equal(decodeHashComponent(".1"), null);
   assert.equal(decodeHashComponent(".FF"), null);
+});
+
+test("a link to a message leads back to its conversation, at it", () => {
+  const topic = messageLink(REALM, topicNarrow(5, "plan: v2.0"), 42, "dev");
+  assert.equal(
+    topic,
+    `${REALM}/#narrow/channel/5-dev/topic/plan.3A.20v2.2E0/near/42`,
+  );
+  const backTopic = classifyLink(topic, context);
+  assert.deepEqual(
+    backTopic?.kind === "narrow" && [
+      backTopic.narrow.key,
+      backTopic.nearMessageId,
+    ],
+    [topicNarrow(5, "plan: v2.0").key, 42],
+  );
+  const dm = messageLink(REALM, dmNarrow([11, 12], 7), 9, null);
+  assert.equal(dm, `${REALM}/#narrow/dm/7,11,12-group/near/9`);
+  const backDm = classifyLink(dm, context);
+  assert.equal(
+    backDm?.kind === "narrow" && backDm.narrow.key,
+    dmNarrow([11, 12], 7).key,
+  );
 });

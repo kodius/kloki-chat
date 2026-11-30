@@ -2,7 +2,7 @@ import { Stack, useRouter } from "expo-router";
 // Not in expo-router's public entry; the hook itself is react-navigation's.
 import { useHeaderHeight } from "expo-router/build/react-navigation/elements";
 import { List } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -13,6 +13,8 @@ import { usePerAccountStore } from "@/features/account-store/hooks/use-per-accou
 import type { PerAccountStore } from "@/features/account-store/store/per-account-store";
 import { topicDisplayName } from "@/features/channels/helpers/topic-display";
 import { conversationTitle } from "@/features/dms/helpers/conversation-title";
+import { composeRequests } from "@/features/compose/helpers/compose-requests";
+import { messageActionsHref } from "@/features/message-actions/components/message-actions-screen";
 import { ComposeBox } from "@/features/compose/components/compose-box";
 import { MessageList } from "@/features/messages/components/message-list";
 import {
@@ -21,6 +23,7 @@ import {
 } from "@/features/messages/components/perf-hud";
 import {
   isConversation,
+  narrowPath,
   otherRecipientIds,
   type Narrow,
 } from "@/features/messages/helpers/narrow";
@@ -32,7 +35,6 @@ import { useThemeColor } from "@/hooks/use-theme-color";
 import { interpolate } from "@/lib/i18n/interpolate";
 import type { Messages } from "@/lib/i18n/types";
 import { useMessages } from "@/lib/i18n/use-messages";
-import { chooseOption } from "@/lib/native/choose-option";
 import { useWatch } from "@/lib/store/use-watch";
 import type { Message } from "@/lib/zulip/types";
 
@@ -123,16 +125,27 @@ export const ConversationScreen = (props: {
   const composeNarrow =
     narrow.kind === "channel" || isConversation(narrow) ? narrow : null;
 
-  const handleLongPress = (message: Message) => {
-    // Until the full list of actions exists: one's own messages can be edited.
-    if (message.sender_id !== store.selfUserId || !composeNarrow) return;
-    chooseOption({
-      title: m.compose.messageActions,
-      options: [{ label: m.compose.editMessage, value: message.id }],
-      cancelLabel: m.channels.cancel,
-      onChoose: setEditingMessageId,
-    });
-  };
+  const handleLongPress = (message: Message) =>
+    router.push(messageActionsHref(store.accountId, message.id, narrow));
+
+  // What the sheet of a message's actions asked of this conversation.
+  const [insertion, setInsertion] = useState<{ text: string } | null>(null);
+  useEffect(
+    () =>
+      composeRequests.subscribe(() => {
+        for (const request of composeRequests.take(narrow.key)) {
+          if (request.kind === "edit") setEditingMessageId(request.messageId);
+          else setInsertion({ text: request.text });
+        }
+      }),
+    [narrow.key],
+  );
+
+  // The topic was renamed or moved while open: go where it went.
+  const movedTo = view?.movedTo ?? null;
+  useEffect(() => {
+    if (movedTo) router.replace(narrowPath(store.accountId, movedTo));
+  }, [movedTo, router, store.accountId]);
 
   return (
     <KeyboardAvoidingView
@@ -193,7 +206,7 @@ export const ConversationScreen = (props: {
           editingMessageId={editingMessageId}
           onEditingDone={() => setEditingMessageId(null)}
           onSent={() => setSentCount((count) => count + 1)}
-          insertion={null}
+          insertion={insertion}
         />
       ) : null}
       {PERF_HUD_ENABLED ? <PerfHud /> : null}

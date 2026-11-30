@@ -58,6 +58,12 @@ export class EmojiStore extends Notifier {
     return this.cached;
   }
 
+  /** The picture of one of the realm's emoji, or of `:zulip:`; null if unknown. */
+  imageUrl(code: string): string | null {
+    if (code === "zulip") return ZULIP_EXTRA_URL;
+    return this.realmEmoji[code]?.source_url ?? null;
+  }
+
   /** Starts the one fetch of the Unicode data; a failed one is tried again. */
   ensureLoaded(): void {
     if (this.codeToNames || this.fetching) return;

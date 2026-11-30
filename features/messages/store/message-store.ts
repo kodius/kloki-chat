@@ -113,6 +113,25 @@ export class MessageStore {
     for (const view of this.views) view.handleUpdateMessage(event);
   }
 
+  /** https://zulip.com/api/get-events#reaction-add (and -remove) */
+  handleReactionEvent(event: ZulipEvent): void {
+    for (const view of this.views) view.handleReaction(event);
+  }
+
+  /** https://zulip.com/api/get-events#submessage */
+  handleSubmessageEvent(event: ZulipEvent): void {
+    for (const view of this.views) view.handleSubmessage(event);
+  }
+
+  /** The message as an open list has it; null when none holds it. */
+  findMessage(messageId: number): Message | null {
+    for (const view of this.views) {
+      const found = view.messages.find((message) => message.id === messageId);
+      if (found) return found;
+    }
+    return null;
+  }
+
   /** https://zulip.com/api/get-events#delete_message */
   handleDeleteMessageEvent(event: ZulipEvent): void {
     const ids = Array.isArray(event.message_ids)

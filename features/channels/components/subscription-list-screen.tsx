@@ -7,6 +7,7 @@ import { _Button } from "@/components/ui/button";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import { ChannelIcon } from "@/features/channels/components/channel-icon";
+import { useTopicActions } from "@/features/channels/hooks/use-topic-actions";
 import { groupSubscriptions } from "@/features/channels/helpers/sort-subscriptions";
 import { channelNarrow, narrowPath } from "@/features/messages/helpers/narrow";
 import { HeaderAction } from "@/features/navigation/components/header-action";
@@ -23,6 +24,7 @@ export const SubscriptionListScreen = () => {
   const m = useMessages();
   const router = useRouter();
   const store = usePerAccountStore();
+  const { channelActions } = useTopicActions();
 
   const sections = useMemo(() => {
     const { pinned, other } = groupSubscriptions(
@@ -62,6 +64,7 @@ export const SubscriptionListScreen = () => {
         renderItem={({ item }) => (
           <SubscriptionRow
             subscription={item}
+            onLongPress={() => channelActions(item.stream_id)}
             onPress={() =>
               router.push(
                 narrowPath(store.accountId, channelNarrow(item.stream_id)),
@@ -87,6 +90,7 @@ export const SubscriptionListScreen = () => {
 const SubscriptionRow = (props: {
   subscription: Subscription;
   onPress: () => void;
+  onLongPress: () => void;
 }) => {
   const store = usePerAccountStore();
   const { subscription } = props;
@@ -98,6 +102,7 @@ const SubscriptionRow = (props: {
   return (
     <Pressable
       onPress={props.onPress}
+      onLongPress={props.onLongPress}
       className="flex-row items-center gap-3 px-screen py-2.5 active:bg-card"
     >
       <ChannelIcon channel={subscription} color={subscription.color} />

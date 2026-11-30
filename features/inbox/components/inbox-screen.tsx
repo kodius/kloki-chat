@@ -16,6 +16,7 @@ import {
   isResolvedTopic,
   topicDisplayName,
 } from "@/features/channels/helpers/topic-display";
+import { useTopicActions } from "@/features/channels/hooks/use-topic-actions";
 import { conversationTitle } from "@/features/dms/helpers/conversation-title";
 import {
   buildInbox,
@@ -53,6 +54,7 @@ export const InboxScreen = () => {
   const router = useRouter();
   const store = usePerAccountStore();
   const muted = useThemeColor("--muted-foreground");
+  const { topicActions, channelActions } = useTopicActions();
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set());
 
   const rows = useMemo(() => {
@@ -170,6 +172,7 @@ export const InboxScreen = () => {
                 </Pressable>
                 <Pressable
                   onPress={() => open(channelNarrow(subscription.stream_id))}
+                  onLongPress={() => channelActions(subscription.stream_id)}
                   className="flex-1 flex-row items-center gap-2 py-1.5 pr-screen active:opacity-60"
                 >
                   <ChannelIcon
@@ -201,6 +204,7 @@ export const InboxScreen = () => {
             return (
               <Pressable
                 onPress={() => open(narrow)}
+                onLongPress={() => topicActions(narrow.channelId, narrow.topic)}
                 className="min-h-10 flex-row items-center gap-2 py-1.5 pl-12 pr-screen active:bg-card"
               >
                 <_Text

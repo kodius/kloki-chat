@@ -1,3 +1,4 @@
+import { Star } from "lucide-react-native";
 import { memo } from "react";
 import { Pressable, View } from "react-native";
 
@@ -10,7 +11,11 @@ import {
 } from "@/features/content/components/message-content";
 import { parsedContent } from "@/features/content/model/content-cache";
 import type { ListItem } from "@/features/messages/helpers/list-items";
+import { PollView } from "@/features/polls/components/poll-view";
+import { pollFromSubmessages } from "@/features/polls/model/poll";
+import { ReactionRow } from "@/features/reactions/components/reaction-row";
 import { UserAvatar } from "@/features/users/components/user-avatar";
+import { useThemeColor } from "@/hooks/use-theme-color";
 import { cn } from "@/lib/cn";
 import type { Message } from "@/lib/zulip/types";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -33,6 +38,7 @@ type Props = {
 export const MessageRow = memo(function MessageRow(props: Props) {
   const m = useMessages();
   const { locale } = useLocale();
+  const starColor = useThemeColor("--amber");
   const store = usePerAccountStore();
   const { item } = props;
 
@@ -47,6 +53,12 @@ export const MessageRow = memo(function MessageRow(props: Props) {
       ? item.message.timestamp * 1000
       : item.outbox.createdAt;
   const state = item.kind === "outbox" ? item.outbox.state : null;
+  const poll =
+    item.kind === "message"
+      ? pollFromSubmessages(item.message.submessages, item.message.sender_id)
+      : null;
+  const starred =
+    item.kind === "message" && item.message.flags.includes("starred");
   const edited =
     item.kind === "message" && item.message.last_edit_timestamp !== undefined;
 
@@ -76,7 +88,20 @@ export const MessageRow = memo(function MessageRow(props: Props) {
             ) : null}
           </View>
         ) : null}
-        {item.kind === "message" ? (
+        {starred ? (
+          // Beside the message whether or not it shows its sender.
+          <View className="absolute -right-1 top-0.5">
+            <Star
+              size={14}
+              color={starColor}
+              fill={starColor}
+              accessibilityLabel={m.messageActions.starred}
+            />
+          </View>
+        ) : null}
+        {item.kind === "message" && poll ? (
+          <PollView messageId={item.message.id} poll={poll} />
+        ) : item.kind === "message" ? (
           <MessageContent
             nodes={parsedContent(item.message.id, item.message.content)}
             context={props.contentContext}
@@ -89,6 +114,9 @@ export const MessageRow = memo(function MessageRow(props: Props) {
             {item.outbox.content}
           </_Text>
         )}
+        {item.kind === "message" ? (
+          <ReactionRow message={item.message} />
+        ) : null}
         {state === "sending" ? (
           <_Text variant="caption">{m.conversation.sending}</_Text>
         ) : null}
