@@ -9,6 +9,7 @@ import {
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import { ChannelIcon } from "@/features/channels/components/channel-icon";
@@ -103,15 +104,13 @@ export const InboxScreen = () => {
       data={rows}
       keyExtractor={(row) => row.key}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ paddingBottom: 24, flexGrow: 1 }}
+      contentContainerStyle={{ paddingBottom: 24 }}
       ListEmptyComponent={
-        <View className="flex-1 items-center justify-center gap-2 px-screen pb-24">
-          <CheckCheck size={40} color={muted} />
-          <_Text variant="heading">{m.inbox.emptyTitle}</_Text>
-          <_Text variant="muted" className="text-center">
-            {m.inbox.emptyMessage}
-          </_Text>
-        </View>
+        <EmptyState
+          icon={CheckCheck}
+          title={m.inbox.emptyTitle}
+          message={m.inbox.emptyMessage}
+        />
       }
       renderItem={({ item }) => {
         switch (item.kind) {

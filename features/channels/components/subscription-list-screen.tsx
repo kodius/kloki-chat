@@ -1,9 +1,10 @@
 import { useRouter } from "expo-router";
-import { ListPlus } from "lucide-react-native";
+import { Hash, ListPlus } from "lucide-react-native";
 import { useMemo } from "react";
-import { Pressable, SectionList, View } from "react-native";
+import { Pressable, SectionList } from "react-native";
 
 import { _Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import { ChannelIcon } from "@/features/channels/components/channel-icon";
@@ -73,14 +74,11 @@ export const SubscriptionListScreen = () => {
           />
         )}
         ListEmptyComponent={
-          <View className="items-center gap-4 px-screen pt-12">
-            <_Text variant="muted" className="text-center">
-              {m.channels.empty}
-            </_Text>
+          <EmptyState icon={Hash} title={m.channels.empty}>
             <_Button variant="secondary" onPress={openAll}>
               {m.channels.browse}
             </_Button>
-          </View>
+          </EmptyState>
         }
       />
     </>

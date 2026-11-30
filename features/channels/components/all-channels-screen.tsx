@@ -2,6 +2,8 @@ import { Stack, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, Switch, View } from "react-native";
 
+import { EmptyState } from "@/components/ui/empty-state";
+import { Hash } from "lucide-react-native";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import { ChannelIcon } from "@/features/channels/components/channel-icon";
@@ -47,9 +49,7 @@ export const AllChannelsScreen = () => {
           />
         )}
         ListEmptyComponent={
-          <_Text variant="muted" className="px-screen pt-12 text-center">
-            {m.channels.noChannels}
-          </_Text>
+          <EmptyState icon={Hash} title={m.channels.noChannels} />
         }
       />
     </>

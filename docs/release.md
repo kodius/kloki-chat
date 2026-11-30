@@ -46,8 +46,9 @@ iOS moved to a new public app in November 2026:
 Konvo's App Store app (`konvo.kodius.com`) was a private Custom App,
 which Apple does not make public.
 The iOS app group is `group.com.kodius.klokichat`.
-The Flutter app kept its database there; the React Native app has the group
-only to delete that database (`app.json`, `features/upgrade/`).
+The share extension (`com.kodius.klokichat.share-extension`) hands what was shared
+to the app through it, and the Flutter app's database, deleted at the first launch, was there
+(`features/upgrade/`).
 
 Kloki GO links to the App Store app by
 `EXPO_PUBLIC_KONVO_APP_STORE_ID` in kloki-mobile.

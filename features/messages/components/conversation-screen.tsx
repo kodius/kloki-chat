@@ -141,6 +141,8 @@ export const ConversationScreen = (props: {
     [narrow.key],
   );
 
+  const [composeHeight, setComposeHeight] = useState(0);
+
   // The topic was renamed or moved while open: go where it went.
   const movedTo = view?.movedTo ?? null;
   useEffect(() => {
@@ -167,48 +169,58 @@ export const ConversationScreen = (props: {
         />
       ) : null}
 
-      {loading ? (
-        <View className="flex-1 items-center justify-center gap-3">
-          <ActivityIndicator color={spinner} />
-          <_Text variant="muted">{m.conversation.loading}</_Text>
-        </View>
-      ) : status === "failed" ? (
-        <View className="flex-1 items-center justify-center gap-4 px-screen">
-          <_Text variant="muted" className="text-center">
-            {m.conversation.loadFailed}
-          </_Text>
-          <_Button variant="secondary" onPress={() => view?.fetchInitial()}>
-            {m.common.retry}
-          </_Button>
-        </View>
-      ) : (
-        view && (
-          <MessageList
-            store={store}
-            view={view}
-            outbox={pending}
-            sentCount={sentCount}
-            bottomInset={composeNarrow ? 0 : insets.bottom}
-            onLongPressMessage={handleLongPress}
-            markReadOnScroll={appliesToNarrow(
-              settings.markReadOnScroll,
-              narrow,
-            )}
-          />
-        )
-      )}
+      <View className="flex-1">
+        {loading ? (
+          <View className="flex-1 items-center justify-center gap-3">
+            <ActivityIndicator color={spinner} />
+            <_Text variant="muted">{m.conversation.loading}</_Text>
+          </View>
+        ) : status === "failed" ? (
+          <View className="flex-1 items-center justify-center gap-4 px-screen">
+            <_Text variant="muted" className="text-center">
+              {m.conversation.loadFailed}
+            </_Text>
+            <_Button variant="secondary" onPress={() => view?.fetchInitial()}>
+              {m.common.retry}
+            </_Button>
+          </View>
+        ) : (
+          view && (
+            <MessageList
+              store={store}
+              view={view}
+              outbox={pending}
+              sentCount={sentCount}
+              bottomInset={composeNarrow ? composeHeight : insets.bottom}
+              onLongPressMessage={handleLongPress}
+              markReadOnScroll={appliesToNarrow(
+                settings.markReadOnScroll,
+                narrow,
+              )}
+            />
+          )
+        )}
 
-      {composeNarrow ? (
-        <ComposeBox
-          narrow={composeNarrow}
-          placeholder={placeholder}
-          messages={view?.messages ?? EMPTY}
-          editingMessageId={editingMessageId}
-          onEditingDone={() => setEditingMessageId(null)}
-          onSent={() => setSentCount((count) => count + 1)}
-          insertion={insertion}
-        />
-      ) : null}
+        {composeNarrow ? (
+          // Over the messages, which scroll on under it.
+          <View
+            className="absolute inset-x-0 bottom-0"
+            onLayout={(event) =>
+              setComposeHeight(event.nativeEvent.layout.height)
+            }
+          >
+            <ComposeBox
+              narrow={composeNarrow}
+              placeholder={placeholder}
+              messages={view?.messages ?? EMPTY}
+              editingMessageId={editingMessageId}
+              onEditingDone={() => setEditingMessageId(null)}
+              onSent={() => setSentCount((count) => count + 1)}
+              insertion={insertion}
+            />
+          </View>
+        ) : null}
+      </View>
       {PERF_HUD_ENABLED ? <PerfHud /> : null}
     </KeyboardAvoidingView>
   );

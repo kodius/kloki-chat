@@ -110,6 +110,7 @@ iOS is the reference for how it should feel; Android gets its own native equival
   see the plan, Phase 3b). **A row must never change because older messages arrived**,
   or the list loses its place; `buildListItems` documents how that is kept.
 - **Composing** (`features/compose/`): one `ComposeBox` for every narrow that takes messages.
+  It floats over the message list on the system's glass (`GlassSurface`); the list is told its height.
   What a completion is and how its results are ranked is pure and tested
   (`features/autocomplete/model/`); the box only shows it.
 - **Actions** (`store.actions`): what the user asks the server to change (react, star, mute,
@@ -122,6 +123,9 @@ iOS is the reference for how it should feel; Android gets its own native equival
 - **The upgrade from the Flutter app** (`features/upgrade/`): at launch its database is deleted
   (it holds API keys), and the sign-in screen says why the person was signed out.
   To go a few releases after the cutover, with `docs/parity.md`.
+- **Sharing into the app** (`features/share/`): `expo-share-intent`, on iOS through a share extension
+  (target `KlokiChatShare`) that opens the app with a URL `app/+native-intent.ts` sends home.
+- **Empty lists** show `EmptyState` (`components/ui/`).
 - **Settings** (`features/settings/`): the device's own choices, in `settingsStore`
   (loaded at launch, saved on change). Read with `useSettings`.
 - **Message content** (`features/content/`): the server's HTML is parsed into a node tree

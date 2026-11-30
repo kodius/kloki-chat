@@ -595,15 +595,19 @@ None of the four can be checked from here: only production realms send notificat
 
 ### Decisions made here
 
-- **The upgrade** (`features/upgrade/`): at every launch the app looks where the Flutter app kept `zulip.db` (Android: the files directory; iOS: the app group's container, and `Library/Application Support` for older builds) and deletes it with SQLite's files beside it. Having found one is remembered until someone signs in, and the sign-in screen says why they were signed out. The iOS app keeps the `group.com.kodius.klokichat` entitlement only to reach that file.
+- **The upgrade** (`features/upgrade/`): at every launch the app looks where the Flutter app kept `zulip.db` (Android: the files directory; iOS: the app group's container, and `Library/Application Support` for older builds) and deletes it with SQLite's files beside it. Having found one is remembered until someone signs in, and the sign-in screen says why they were signed out. The iOS app group `group.com.kodius.klokichat` is the one that file was in.
 - **Deploy** keeps the Flutter app's flow, lanes and release notes; only the build changed. The version and one build number per platform live in `app.json`, written in place by the lanes; a build is `expo prebuild --clean` and then `build_app` or Gradle. The lanes set the production hosts themselves, since `.env` on a developer's machine points at dev.
 - **The Android keystore** is named in `fastlane/.env` (`ANDROID_KEYSTORE_*`) and must live outside `android/`, which is generated now. The Flutter build read `android/release-keystore.properties`.
 - **The parity pass** was made from the code and from what each phase saw running, not as a fresh walk through both apps on two phones. `docs/parity.md` says so and lists what such a walk has to cover first.
+
+- **The differences from the Flutter app are accepted** (Dino, 30 Nov 2026): the app follows iOS where iOS has its own way, and need not match Flutter.
+- **The compose box floats over the messages** on the system's glass (iOS 26; a plain card elsewhere): a round button for attachments and snippets, the field, and a round button that is the camera while nothing is written and Send once something is. The field's height comes from a hidden copy of its text.
+- **Sharing into the app on iOS** is `expo-share-intent`'s share extension, `com.kodius.klokichat.share-extension`, in the app group the app already had. Sharing a link from Safari was seen reaching the share screen on the simulator.
+- **The Android keystore** settings were copied from the Flutter app's properties file into `fastlane/.env`; the keystore itself was already outside the repo.
 
 ### Left for a person
 
 - A release build through `scripts/deploy`, a TestFlight and Play internal round, the staged rollout.
 - Everything under "Not checked anywhere yet" in `docs/parity.md`: Android, push on real phones, the install over the Flutter build.
-- The iOS share extension (a new bundle id and provisioning): build it or waive it.
 - The production Honeybadger key in `.env` for store builds.
 - Switching the default branch to `rn` and archiving `master`.

@@ -79,6 +79,19 @@ export const MessageList = ({
     return () => clearTimeout(timer);
   }, [sentCount]);
 
+  // What floats over the end of the list grew (a second line in the compose
+  // box): a list that was showing its end keeps showing it.
+  useEffect(() => {
+    const list = listRef.current;
+    const state = list?.getState();
+    if (
+      state &&
+      (state.isAtEnd || state.isWithinMaintainScrollAtEndThreshold)
+    ) {
+      void list?.scrollToEnd({ animated: false });
+    }
+  }, [bottomInset]);
+
   const m = useMessages();
   const spinner = useThemeColor("--muted-foreground");
   const theme = useBuildContentTheme(Platform.OS === "android");

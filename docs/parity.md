@@ -6,7 +6,9 @@ The detail of what was built and seen running is in
 [the plan](../plans/react-native-rewrite.md), phase by phase.
 
 This is the checklist of the plan's Phase 16.
-An open item is either fixed or approved as waived before the store release.
+The app doesn't have to match the Flutter app: where iOS has its own way, it follows iOS.
+The differences listed here are known and accepted unless one turns out to be missed in use;
+what has to happen before a release is the first section.
 Delete this file once the Flutter app is archived.
 
 Status: **done** was seen working on the iOS simulator against the dev realm;
@@ -120,9 +122,9 @@ All done.
 ## Sharing (68)
 
 - Android: done, not seen (no Android device).
-- [ ] **iOS: not built.** Receiving a share on iOS needs a share extension:
-  a second bundle id, its provisioning and the app group. That is a change
-  to the store app's setup, left for a decision.
+- iOS: a share extension (`com.kodius.klokichat.share-extension`, made by `expo-share-intent`),
+  which hands what was shared to the app through the app group.
+  The first store build registers its bundle id and profile by automatic signing.
 
 
 ## Team and operations (69–73)

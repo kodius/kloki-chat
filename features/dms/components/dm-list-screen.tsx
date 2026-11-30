@@ -1,7 +1,8 @@
 import { useRouter } from "expo-router";
-import { SquarePen, Users } from "lucide-react-native";
+import { MessageCircle, SquarePen, Users } from "lucide-react-native";
 import { FlatList, Pressable, View } from "react-native";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import { conversationTitle } from "@/features/dms/helpers/conversation-title";
@@ -43,9 +44,7 @@ export const DmListScreen = () => {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: 24 }}
         ListEmptyComponent={
-          <_Text variant="muted" className="px-screen pt-12 text-center">
-            {m.dms.empty}
-          </_Text>
+          <EmptyState icon={MessageCircle} title={m.dms.empty} />
         }
         renderItem={({ item }) => {
           const others = otherRecipientIds(item.narrow, store.selfUserId);

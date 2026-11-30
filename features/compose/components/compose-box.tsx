@@ -1,20 +1,16 @@
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import {
-  Paperclip,
-  Pencil,
-  SendHorizontal,
-  TextQuote,
-  X,
-} from "lucide-react-native";
+import { ArrowUp, Camera, Check, Pencil, Plus, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Pressable,
+  Text,
   TextInput,
   View,
 } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { _Text } from "@/components/ui/text";
@@ -22,6 +18,7 @@ import { usePerAccountStore } from "@/features/account-store/hooks/use-per-accou
 import { topicResults } from "@/features/autocomplete/model/channel-results";
 import { applyCompletion } from "@/features/autocomplete/model/intent";
 import { topicDisplayName } from "@/features/channels/helpers/topic-display";
+import { GlassSurface } from "@/features/compose/components/glass-surface";
 import { SuggestionList } from "@/features/compose/components/suggestion-list";
 import {
   uploadFile,
@@ -73,6 +70,20 @@ type Props = {
 const MAX_TOPIC_LENGTH = 60;
 
 const MIN_INPUT_HEIGHT = 44;
+
+const INPUT_TEXT = {
+  fontFamily: FONT_FAMILY,
+  fontSize: 17,
+  lineHeight: 22,
+} as const;
+
+const ROUND_BUTTON = {
+  width: 44,
+  height: 44,
+  borderRadius: 22,
+  alignItems: "center",
+  justifyContent: "center",
+} as const;
 const MAX_INPUT_HEIGHT = 128;
 
 type UploadState = { id: number; name: string; fraction: number };
@@ -87,6 +98,7 @@ type Panel = "none" | "snippets";
 export const ComposeBox = (props: Props) => {
   const m = useMessages();
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardState((state) => state.isVisible);
   const store = usePerAccountStore();
   const topics = useWatch(store.topics);
   const foreground = useThemeColor("--foreground");
@@ -105,7 +117,7 @@ export const ComposeBox = (props: Props) => {
   const [topicFocused, setTopicFocused] = useState(false);
   const [uploads, setUploads] = useState<UploadState[]>([]);
   const [panel, setPanel] = useState<Panel>("none");
-  const [contentHeight, setContentHeight] = useState(0);
+  const [textHeight, setTextHeight] = useState(0);
   const [editLoading, setEditLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   // What was being written when an edit began, to give back when it ends.
@@ -353,6 +365,14 @@ export const ComposeBox = (props: Props) => {
         { label: m.compose.fromLibrary, value: pickFromLibrary },
         { label: m.compose.fromCamera, value: takePhoto },
         { label: m.compose.fromFiles, value: pickFile },
+        ...(snippets.length > 0
+          ? [
+              {
+                label: m.compose.snippets,
+                value: () => setPanel("snippets"),
+              },
+            ]
+          : []),
       ],
       cancelLabel: m.channels.cancel,
       onChoose: (run) =>
@@ -393,7 +413,7 @@ export const ComposeBox = (props: Props) => {
   };
 
   return (
-    <View className="bg-background">
+    <View>
       {editingMessageId === null && narrow.kind !== "channel" ? (
         <TypingIndicator narrow={narrow} />
       ) : null}
@@ -432,7 +452,7 @@ export const ComposeBox = (props: Props) => {
       )}
 
       {editingMessageId !== null ? (
-        <View className="flex-row items-center gap-2 border-t border-border px-screen py-1.5">
+        <View className="flex-row items-center gap-2 px-screen py-1.5">
           <Pencil size={16} color={muted} />
           <_Text variant="label" className="flex-1">
             {m.compose.editing}
@@ -463,40 +483,26 @@ export const ComposeBox = (props: Props) => {
       ))}
 
       <View
-        className="flex-row items-end gap-2 border-t border-border px-screen pt-2"
-        style={{ paddingBottom: Math.max(insets.bottom, 8) }}
+        className="flex-row items-end gap-2 px-3 pt-2"
+        // Above the keyboard there is no home indicator to keep clear of.
+        style={{ paddingBottom: keyboardOpen ? 8 : Math.max(insets.bottom, 8) }}
       >
         {editingMessageId === null ? (
-          <View className="flex-row">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={m.compose.attach}
-              hitSlop={6}
-              onPress={attach}
-              className="size-11 items-center justify-center"
-            >
-              <Paperclip size={22} color={muted} />
-            </Pressable>
-            {snippets.length > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={m.compose.snippets}
-                accessibilityState={{ expanded: panel === "snippets" }}
-                hitSlop={6}
-                onPress={() =>
-                  setPanel((current) =>
-                    current === "snippets" ? "none" : "snippets",
-                  )
-                }
-                className="size-11 items-center justify-center"
-              >
-                <TextQuote size={22} color={muted} />
-              </Pressable>
-            ) : null}
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={m.compose.attach}
+            hitSlop={6}
+            onPress={attach}
+          >
+            <GlassSurface style={ROUND_BUTTON}>
+              <Plus size={22} color={foreground} />
+            </GlassSurface>
+          </Pressable>
         ) : null}
 
-        <View className="flex-1 gap-2">
+        {/* One field: the topic, in a channel, above the text, with the
+            button that sends it inside. */}
+        <GlassSurface style={{ flex: 1, borderRadius: 22 }}>
           {narrow.kind === "channel" && editingMessageId === null ? (
             <TextInput
               value={topic}
@@ -511,11 +517,11 @@ export const ComposeBox = (props: Props) => {
               placeholderTextColor={muted}
               maxLength={MAX_TOPIC_LENGTH}
               returnKeyType="next"
-              className="h-10 rounded-3xl bg-card px-4 text-base font-semibold"
+              className="h-10 border-b border-border px-3.5 text-[15px] font-semibold"
               style={{ fontFamily: FONT_FAMILY, color: foreground }}
             />
           ) : null}
-          <View>
+          <View className="flex-row items-end">
             <TextInput
               value={text}
               onChangeText={handleChangeText}
@@ -528,46 +534,78 @@ export const ComposeBox = (props: Props) => {
               placeholder={props.placeholder}
               placeholderTextColor={muted}
               multiline
-              onContentSizeChange={(event) =>
-                setContentHeight(event.nativeEvent.contentSize.height)
-              }
-              className="rounded-3xl bg-card px-4 py-2.5 text-base"
-              // The height is set by hand: left to itself the input grows
-              // with its text but doesn't shrink back when it is emptied.
+              className="flex-1 px-4"
               style={{
-                fontFamily: FONT_FAMILY,
+                ...INPUT_TEXT,
+                // Uneven, to sit a line of this font in the middle.
+                paddingTop: 12,
+                paddingBottom: 10,
                 color: foreground,
-                height:
-                  text === ""
-                    ? MIN_INPUT_HEIGHT
-                    : Math.min(
-                        MAX_INPUT_HEIGHT,
-                        Math.max(MIN_INPUT_HEIGHT, contentHeight + 20),
-                      ),
+                height: Math.min(
+                  MAX_INPUT_HEIGHT,
+                  Math.max(MIN_INPUT_HEIGHT, textHeight + 22),
+                ),
               }}
             />
+            {/* The input's height is set from this copy of its text: left to
+                itself it grows with the text but doesn't shrink back, and
+                the size it reports stops following once the height is set. */}
+            <Text
+              aria-hidden
+              pointerEvents="none"
+              onLayout={(event) =>
+                setTextHeight(event.nativeEvent.layout.height)
+              }
+              className="absolute inset-x-0 top-0 px-4 opacity-0"
+              style={INPUT_TEXT}
+            >
+              {text}
+              {"\u200b"}
+            </Text>
             {editLoading ? (
               <View className="absolute inset-0 items-center justify-center">
                 <ActivityIndicator color={muted} />
               </View>
             ) : null}
           </View>
-        </View>
+        </GlassSurface>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            editingMessageId === null ? m.conversation.send : m.compose.saveEdit
-          }
-          disabled={!canSend}
-          onPress={() => void handleSend()}
-          className={cn(
-            "size-11 items-center justify-center rounded-full bg-primary",
-            !canSend && "opacity-40",
-          )}
-        >
-          <SendHorizontal size={20} color="#fff" />
-        </Pressable>
+        {/* Nothing written yet: the camera, the quickest thing to send.
+            Otherwise the button that sends. */}
+        {content === "" && editingMessageId === null && !busy ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={m.compose.fromCamera}
+            hitSlop={6}
+            onPress={() =>
+              void takePhoto().catch(() => Alert.alert(m.compose.pickFailed))
+            }
+          >
+            <GlassSurface style={ROUND_BUTTON}>
+              <Camera size={22} color={foreground} />
+            </GlassSurface>
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              editingMessageId === null
+                ? m.conversation.send
+                : m.compose.saveEdit
+            }
+            disabled={!canSend}
+            hitSlop={6}
+            onPress={() => void handleSend()}
+            className={cn("bg-primary", !canSend && "opacity-40")}
+            style={ROUND_BUTTON}
+          >
+            {editingMessageId === null ? (
+              <ArrowUp size={22} strokeWidth={2.5} color="#fff" />
+            ) : (
+              <Check size={22} strokeWidth={2.5} color="#fff" />
+            )}
+          </Pressable>
+        )}
       </View>
     </View>
   );

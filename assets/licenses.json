@@ -75,6 +75,11 @@
     "license": "MIT"
   },
   {
+    "name": "expo-glass-effect",
+    "version": "57.0.5",
+    "license": "MIT"
+  },
+  {
     "name": "expo-image",
     "version": "57.0.5",
     "license": "MIT"

@@ -293,9 +293,21 @@
       "@react-native-firebase/app",
       "./plugins/with-notifee-maven",
       [
+        "./plugins/with-share-extension-name",
+        { "folder": "KlokiChatShare", "name": "Kloki Chat" }
+      ],
+      [
         "expo-share-intent",
         {
-          "disableIOS": true,
+          "iosShareExtensionName": "KlokiChatShare",
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsText": true,
+            "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
+            "NSExtensionActivationSupportsWebPageWithMaxCount": 1,
+            "NSExtensionActivationSupportsImageWithMaxCount": 10,
+            "NSExtensionActivationSupportsMovieWithMaxCount": 5,
+            "NSExtensionActivationSupportsFileWithMaxCount": 10
+          },
           "androidIntentFilters": ["*/*"],
           "androidMultiIntentFilters": ["*/*"]
         }
