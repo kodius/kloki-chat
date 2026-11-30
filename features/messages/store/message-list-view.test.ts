@@ -326,3 +326,60 @@ describe("handleMessage", () => {
     assert.deepEqual(ids(view.messages), [message.id]);
   });
 });
+
+describe("hidden messages", () => {
+  const hidden = (message: Message) => message.subject === "muted";
+  const visible = () => dmMessage(otherUser, [selfUser], { flags: ["read"] });
+  const muted = () =>
+    dmMessage(otherUser, [selfUser], { flags: ["read"], subject: "muted" });
+
+  const setupHiding = (responses: GetMessagesResult[]) => {
+    const requests: GetMessagesArgs[] = [];
+    const view = new MessageListView({
+      narrow,
+      selfUserId: self,
+      isVisible: (message) => !hidden(message),
+      getMessages: async (args) => {
+        requests.push(args);
+        return responses.shift() ?? new Promise(() => {});
+      },
+    });
+    return { view, requests };
+  };
+
+  test("left out of fetches and of events", async () => {
+    const shown = visible();
+    const { view } = setupHiding([
+      {
+        messages: [muted(), shown, muted()],
+        anchor: FAR,
+        foundOldest: true,
+        foundNewest: true,
+      },
+    ]);
+    await view.fetchInitial();
+    view.handleMessage(muted());
+    assert.deepEqual(ids(view.messages), [shown.id]);
+  });
+
+  test("the next fetch starts where the last one ended, hidden or not", async () => {
+    const older = [muted(), muted()];
+    const first = [muted(), visible(), muted()];
+    const { view, requests } = setupHiding([
+      { messages: first, anchor: FAR, foundOldest: false, foundNewest: false },
+      {
+        messages: older,
+        anchor: first[0].id,
+        foundOldest: false,
+        foundNewest: false,
+      },
+    ]);
+    await view.fetchInitial();
+    await view.fetchOlder();
+    assert.equal(requests[1].anchor, first[0].id);
+    // A batch with nothing to show marks no run start.
+    assert.equal(view.runStartIds.size, 0);
+    void view.fetchOlder();
+    assert.equal(requests[2].anchor, older[0].id);
+  });
+});

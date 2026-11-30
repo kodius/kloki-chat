@@ -32,7 +32,63 @@ export type InitialSnapshot = {
   realm_non_active_users: ZulipUser[];
   cross_realm_bots: ZulipUser[];
   recent_private_conversations: RecentDmConversation[];
+  subscriptions: Subscription[];
+  /** Absent from older servers, where the two lists below cover it. */
+  streams?: ZulipStream[];
+  unsubscribed: Subscription[];
+  never_subscribed: ZulipStream[];
+  unread_msgs: UnreadMessagesSnapshot;
+  user_topics: UserTopic[];
+  realm_mandatory_topics: boolean;
+  /** What to call the topic whose name is empty. */
+  realm_empty_topic_display_name?: string;
 };
+
+/** https://zulip.com/api/get-streams, one channel. */
+export type ZulipStream = {
+  stream_id: number;
+  name: string;
+  description: string;
+  invite_only: boolean;
+  is_web_public?: boolean;
+  is_archived?: boolean;
+};
+
+/** https://zulip.com/api/get-subscriptions, one of the self user's. */
+export type Subscription = ZulipStream & {
+  /** `#rrggbb`. */
+  color: string;
+  is_muted: boolean;
+  pin_to_top: boolean;
+};
+
+/** The values of `visibility_policy`. */
+export const TOPIC_VISIBILITY = {
+  none: 0,
+  muted: 1,
+  unmuted: 2,
+  followed: 3,
+} as const;
+
+/** One entry of the register's `user_topics`, and the `user_topic` event. */
+export type UserTopic = {
+  stream_id: number;
+  topic_name: string;
+  visibility_policy: number;
+};
+
+/** The register's `unread_msgs`. */
+export type UnreadMessagesSnapshot = {
+  streams: { stream_id: number; topic: string; unread_message_ids: number[] }[];
+  pms: { other_user_id: number; unread_message_ids: number[] }[];
+  /** `user_ids_string`: everyone in it, the self user included, by comma. */
+  huddles: { user_ids_string: string; unread_message_ids: number[] }[];
+  mentions: number[];
+  old_unreads_missing: boolean;
+};
+
+/** https://zulip.com/api/get-stream-topics, one topic. */
+export type ChannelTopic = { name: string; max_id: number };
 
 /** https://zulip.com/api/get-users, one user. */
 export type ZulipUser = {

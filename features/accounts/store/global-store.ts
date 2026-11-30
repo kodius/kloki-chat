@@ -15,10 +15,16 @@ import { apiNarrow } from "@/features/messages/helpers/narrow";
 import { Outbox } from "@/features/messages/store/outbox";
 import { Notifier } from "@/lib/store/notifier";
 import { createZulipApi } from "@/lib/zulip/api-client";
+import {
+  getStreamTopics,
+  subscribe,
+  unsubscribe,
+} from "@/lib/zulip/routes/channels";
 import { getEvents, registerQueue } from "@/lib/zulip/routes/events";
 import {
   getMessages,
   markMessagesRead,
+  sendChannelMessage,
   sendDirectMessage,
 } from "@/lib/zulip/routes/messages";
 
@@ -153,14 +159,23 @@ class GlobalStore extends Notifier {
           messagesApi: {
             getMessages: (args) =>
               getMessages(api, { ...args, narrow: apiNarrow(args.narrow) }),
-            sendMessage: (args) =>
-              sendDirectMessage(api, {
-                to: args.narrow.allRecipientIds,
-                content: args.content,
-                queueId: args.queueId,
-                localId: args.localId,
-              }),
+            sendMessage: ({ narrow, ...message }) =>
+              narrow.kind === "dm"
+                ? sendDirectMessage(api, {
+                    ...message,
+                    to: narrow.allRecipientIds,
+                  })
+                : sendChannelMessage(api, {
+                    ...message,
+                    channelId: narrow.channelId,
+                    topic: narrow.topic,
+                  }),
             markMessagesRead: (ids) => markMessagesRead(api, ids),
+          },
+          channelsApi: {
+            getTopics: (channelId) => getStreamTopics(api, channelId),
+            subscribe: (name) => subscribe(api, name),
+            unsubscribe: (name) => unsubscribe(api, name),
           },
           authHeaders: { Authorization: api.authorization ?? "" },
         });

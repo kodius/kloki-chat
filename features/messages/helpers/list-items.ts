@@ -1,10 +1,13 @@
 import type { Message } from "../../../lib/zulip/types.ts";
 import type { OutboxMessage } from "../store/outbox.ts";
+import { topicKey } from "./narrow.ts";
 
 export type ListItem =
   | { kind: "date"; key: string; timestamp: number }
   /** The line above the first message that was unread when the list opened. */
   | { kind: "unreadMarker"; key: string }
+  /** In a channel's list: the topic of the messages below it. */
+  | { kind: "topic"; key: string; channelId: number; topic: string }
   | {
       kind: "message";
       key: string;
@@ -32,8 +35,13 @@ export type ListOptions = {
   firstUnreadMessageId?: number | null;
   /** Whether the first message here is the conversation's first. */
   haveOldest?: boolean;
-  /** Messages that show their sender whatever comes before them. */
+  /**
+   * Messages that show their sender, and their topic under `topicHeaders`,
+   * whatever comes before them.
+   */
   runStartIds?: ReadonlySet<number>;
+  /** A topic row wherever the topic changes: for a list across topics. */
+  topicHeaders?: boolean;
 };
 
 /**
@@ -52,6 +60,8 @@ export type ListOptions = {
  * - The message that was first when a batch was prepended keeps showing its
  *   sender (`runStartIds`), even if the batch turned out to end with the same
  *   sender a minute earlier.
+ * - The first loaded message always has its topic row above it, and keeps it
+ *   the same way.
  */
 export const buildListItems = (
   messages: Message[],
@@ -63,9 +73,17 @@ export const buildListItems = (
   let lastDay: string | null = null;
   let lastSender: number | null = null;
   let lastTime = 0;
+  let lastTopic: string | null = null;
   let first = true;
 
-  const next = (senderId: number, ms: number) => {
+  type Topic = { channelId: number; topic: string; key: string };
+
+  const next = (
+    senderId: number,
+    ms: number,
+    topic: Topic | null,
+    forced: boolean,
+  ) => {
     const day = dayKey(ms);
     if (day !== lastDay) {
       if (!first || options.haveOldest !== false) {
@@ -73,8 +91,22 @@ export const buildListItems = (
       }
       lastDay = day;
       lastSender = null;
+      lastTopic = null;
     }
     first = false;
+    if (topic) {
+      const key = `${topic.channelId}:${topicKey(topic.topic)}`;
+      if (key !== lastTopic || forced) {
+        items.push({
+          kind: "topic",
+          key: topic.key,
+          channelId: topic.channelId,
+          topic: topic.topic,
+        });
+        lastSender = null;
+      }
+      lastTopic = key;
+    }
     const showSender = senderId !== lastSender || ms - lastTime > SENDER_RUN_MS;
     lastSender = senderId;
     lastTime = ms;
@@ -82,8 +114,22 @@ export const buildListItems = (
   };
 
   for (const message of messages) {
-    let showSender = next(message.sender_id, message.timestamp * 1000);
-    if (options.runStartIds?.has(message.id)) showSender = true;
+    const forced = options.runStartIds?.has(message.id) ?? false;
+    const topic =
+      options.topicHeaders && typeof message.stream_id === "number"
+        ? {
+            channelId: message.stream_id,
+            topic: message.subject,
+            key: `t-${message.id}`,
+          }
+        : null;
+    let showSender = next(
+      message.sender_id,
+      message.timestamp * 1000,
+      topic,
+      forced,
+    );
+    if (forced) showSender = true;
     if (message.id === options.firstUnreadMessageId) {
       items.push({ kind: "unreadMarker", key: "unread-marker" });
       showSender = true;
@@ -96,7 +142,15 @@ export const buildListItems = (
     });
   }
   for (const entry of outbox) {
-    const showSender = next(selfUserId, entry.createdAt);
+    const topic =
+      options.topicHeaders && entry.narrow.kind === "topic"
+        ? {
+            channelId: entry.narrow.channelId,
+            topic: entry.narrow.topic,
+            key: `to-${entry.localId}`,
+          }
+        : null;
+    const showSender = next(selfUserId, entry.createdAt, topic, false);
     items.push({
       kind: "outbox",
       key: `o-${entry.localId}`,

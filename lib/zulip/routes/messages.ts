@@ -85,6 +85,33 @@ export const sendDirectMessage = async (
   );
 };
 
+/** https://zulip.com/api/send-message, to a topic of a channel. */
+export const sendChannelMessage = async (
+  api: ZulipApi,
+  args: {
+    channelId: number;
+    topic: string;
+    content: string;
+    queueId: string;
+    localId: string;
+  },
+): Promise<void> => {
+  await api.request("sendMessage", (init) =>
+    api.client.POST("/messages", {
+      ...init,
+      body: {
+        type: "stream",
+        to: args.channelId,
+        topic: args.topic,
+        content: args.content,
+        queue_id: args.queueId,
+        local_id: args.localId,
+        read_by_sender: true,
+      },
+    }),
+  );
+};
+
 /** https://zulip.com/api/update-message-flags, adding `read`. */
 export const markMessagesRead = async (
   api: ZulipApi,

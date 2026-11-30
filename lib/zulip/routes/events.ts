@@ -52,6 +52,12 @@ export const registerQueue = async (
     realm_non_active_users: "array",
     cross_realm_bots: "array",
     recent_private_conversations: "array",
+    subscriptions: "array",
+    unsubscribed: "array",
+    never_subscribed: "array",
+    unread_msgs: "object",
+    user_topics: "array",
+    realm_mandatory_topics: "boolean",
   });
 };
 

@@ -1,5 +1,10 @@
-import { LegendList, type ViewToken } from "@legendapp/list/react-native";
-import { useCallback, useMemo, useRef } from "react";
+import { useRouter } from "expo-router";
+import {
+  LegendList,
+  type LegendListRef,
+  type ViewToken,
+} from "@legendapp/list/react-native";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 
 import { _Text } from "@/components/ui/text";
@@ -10,12 +15,18 @@ import {
 } from "@/features/content/components/content-theme";
 import type { ContentContext } from "@/features/content/components/message-content";
 import { DateRow } from "@/features/messages/components/date-row";
+import {
+  isResolvedTopic,
+  topicDisplayName,
+} from "@/features/channels/helpers/topic-display";
 import { MessageRow } from "@/features/messages/components/message-row";
+import { TopicRow } from "@/features/messages/components/topic-row";
 import { UnreadMarkerRow } from "@/features/messages/components/unread-marker-row";
 import {
   buildListItems,
   type ListItem,
 } from "@/features/messages/helpers/list-items";
+import { narrowPath, topicNarrow } from "@/features/messages/helpers/narrow";
 import { unreadThrough } from "@/features/messages/helpers/unread-through";
 import type { MessageListView } from "@/features/messages/store/message-list-view";
 import type { OutboxMessage } from "@/features/messages/store/outbox";
@@ -26,6 +37,8 @@ type Props = {
   store: PerAccountStore;
   view: MessageListView;
   outbox: OutboxMessage[];
+  /** Goes up by one each time the user sends: the list shows the end. */
+  sentCount: number;
 };
 
 /** A message counts as seen once at least half of it is on screen. */
@@ -39,8 +52,20 @@ const VIEWABILITY = { itemVisiblePercentThreshold: 50, minimumViewTime: 100 };
  * screen where it is; and reports the unread messages that scroll into view,
  * to be marked as read.
  */
-export const MessageList = ({ store, view, outbox }: Props) => {
+export const MessageList = ({ store, view, outbox, sentCount }: Props) => {
+  const listRef = useRef<LegendListRef>(null);
+  useEffect(() => {
+    if (sentCount === 0) return;
+    // After the row for the new message is laid out.
+    const timer = setTimeout(
+      () => void listRef.current?.scrollToEnd({ animated: true }),
+      50,
+    );
+    return () => clearTimeout(timer);
+  }, [sentCount]);
+
   const m = useMessages();
+  const router = useRouter();
   const spinner = useThemeColor("--muted-foreground");
   const theme = useBuildContentTheme(Platform.OS === "android");
 
@@ -55,6 +80,7 @@ export const MessageList = ({ store, view, outbox }: Props) => {
           firstUnreadMessageId: firstUnreadId,
           haveOldest: view.haveOldest,
           runStartIds: view.runStartIds,
+          topicHeaders: view.narrow.kind === "channel",
         },
       ),
     [
@@ -62,6 +88,7 @@ export const MessageList = ({ store, view, outbox }: Props) => {
       view.haveNewest,
       view.haveOldest,
       view.runStartIds,
+      view.narrow.kind,
       outbox,
       store.selfUserId,
       firstUnreadId,
@@ -124,6 +151,22 @@ export const MessageList = ({ store, view, outbox }: Props) => {
           return <DateRow timestamp={item.timestamp} />;
         case "unreadMarker":
           return <UnreadMarkerRow />;
+        case "topic":
+          return (
+            <TopicRow
+              name={topicDisplayName(item.topic, store.emptyTopicDisplayName)}
+              unnamed={item.topic === ""}
+              resolved={isResolvedTopic(item.topic)}
+              onPress={() =>
+                router.push(
+                  narrowPath(
+                    store.accountId,
+                    topicNarrow(item.channelId, item.topic),
+                  ),
+                )
+              }
+            />
+          );
         default:
           return (
             <MessageRow
@@ -134,12 +177,19 @@ export const MessageList = ({ store, view, outbox }: Props) => {
           );
       }
     },
-    [handleRetry, contentContext],
+    [
+      handleRetry,
+      contentContext,
+      router,
+      store.accountId,
+      store.emptyTopicDisplayName,
+    ],
   );
 
   return (
     <ContentThemeContext.Provider value={theme}>
       <LegendList
+        ref={listRef}
         data={items}
         renderItem={renderItem}
         keyExtractor={(item) => item.key}

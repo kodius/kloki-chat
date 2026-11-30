@@ -5,8 +5,10 @@ import {
   dmMessage,
   otherUser,
   selfUser,
+  stream,
+  streamMessage,
 } from "../../../lib/test/example-data.ts";
-import { dmNarrow } from "./narrow.ts";
+import { dmNarrow, topicNarrow } from "./narrow.ts";
 import { buildListItems } from "./list-items.ts";
 
 const noon = new Date(2026, 10, 27, 12, 0).getTime() / 1000;
@@ -16,7 +18,9 @@ const shape = (items: ReturnType<typeof buildListItems>) =>
   items.map((item) =>
     item.kind === "date" || item.kind === "unreadMarker"
       ? item.kind
-      : `${item.kind}${item.showSender ? "+sender" : ""}`,
+      : item.kind === "topic"
+        ? `topic:${item.topic}`
+        : `${item.kind}${item.showSender ? "+sender" : ""}`,
   );
 
 test("a date row, then runs by sender", () => {
@@ -140,4 +144,103 @@ test("a date row is inserted at the seam when the older batch is another day", (
   });
   assert.deepEqual(shape(after), ["message+sender", "date", "message+sender"]);
   assert.deepEqual(after.slice(-1), before);
+});
+
+const dev = stream({ name: "dev" });
+const inTopic = (topic: string, offset: number) =>
+  streamMessage(otherUser, dev, topic, { timestamp: noon + offset });
+
+test("a topic row where the topic changes, never without asking", () => {
+  const messages = [
+    inTopic("plans", 0),
+    inTopic("Plans", minute),
+    inTopic("lunch", 2 * minute),
+  ];
+  assert.deepEqual(
+    shape(
+      buildListItems(messages, [], selfUser.user_id, { topicHeaders: true }),
+    ),
+    [
+      "date",
+      "topic:plans",
+      "message+sender",
+      "message",
+      "topic:lunch",
+      "message+sender",
+    ],
+  );
+  assert.deepEqual(shape(buildListItems(messages, [], selfUser.user_id)), [
+    "date",
+    "message+sender",
+    "message",
+    "message",
+  ]);
+});
+
+test("the topic row again after a new day", () => {
+  const day = 24 * 60 * minute;
+  assert.deepEqual(
+    shape(
+      buildListItems([inTopic("plans", 0), inTopic("plans", day)], [], 7, {
+        topicHeaders: true,
+      }),
+    ),
+    [
+      "date",
+      "topic:plans",
+      "message+sender",
+      "date",
+      "topic:plans",
+      "message+sender",
+    ],
+  );
+});
+
+test("the message that was first keeps its topic row after a prepend", () => {
+  const first = inTopic("plans", minute);
+  const before = buildListItems([first], [], 7, {
+    topicHeaders: true,
+    haveOldest: false,
+  });
+  const after = buildListItems([inTopic("plans", 0), first], [], 7, {
+    topicHeaders: true,
+    haveOldest: false,
+    runStartIds: new Set([first.id]),
+  });
+  assert.deepEqual(shape(before), ["topic:plans", "message+sender"]);
+  assert.deepEqual(shape(after), [
+    "topic:plans",
+    "message+sender",
+    "topic:plans",
+    "message+sender",
+  ]);
+  // The rows that were there are there still, under the same keys.
+  assert.deepEqual(
+    after.slice(2).map((item) => item.key),
+    before.map((item) => item.key),
+  );
+});
+
+test("an unsent message shows under its topic", () => {
+  const items = buildListItems(
+    [inTopic("plans", 0)],
+    [
+      {
+        localId: "1",
+        narrow: topicNarrow(dev.stream_id, "lunch"),
+        content: "x",
+        createdAt: (noon + minute) * 1000,
+        state: "sending",
+      },
+    ],
+    7,
+    { topicHeaders: true },
+  );
+  assert.deepEqual(shape(items), [
+    "date",
+    "topic:plans",
+    "message+sender",
+    "topic:lunch",
+    "outbox+sender",
+  ]);
 });

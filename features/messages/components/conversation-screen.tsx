@@ -1,13 +1,16 @@
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 // Not in expo-router's public entry; the hook itself is react-navigation's.
 import { useHeaderHeight } from "expo-router/build/react-navigation/elements";
-import { useMemo } from "react";
+import { List } from "lucide-react-native";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
 import { _Button } from "@/components/ui/button";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
+import type { PerAccountStore } from "@/features/account-store/store/per-account-store";
+import { topicDisplayName } from "@/features/channels/helpers/topic-display";
 import { conversationTitle } from "@/features/dms/helpers/conversation-title";
 import { ComposeBox } from "@/features/messages/components/compose-box";
 import { MessageList } from "@/features/messages/components/message-list";
@@ -17,43 +20,91 @@ import {
 } from "@/features/messages/components/perf-hud";
 import {
   otherRecipientIds,
-  type DmNarrow,
+  topicNarrow,
+  type Narrow,
 } from "@/features/messages/helpers/narrow";
 import { useMessageListView } from "@/features/messages/hooks/use-message-list-view";
+import { HeaderAction } from "@/features/navigation/components/header-action";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { interpolate } from "@/lib/i18n/interpolate";
+import type { Messages } from "@/lib/i18n/types";
 import { useMessages } from "@/lib/i18n/use-messages";
 import { useWatch } from "@/lib/store/use-watch";
 
+/** What the header and the compose box call the narrow. */
+const describe = (
+  store: PerAccountStore,
+  narrow: Narrow,
+  m: Messages,
+): { title: string; placeholder: string } => {
+  if (narrow.kind === "dm") {
+    const title = conversationTitle(store, narrow, m.dms.you);
+    return {
+      title,
+      placeholder:
+        otherRecipientIds(narrow, store.selfUserId).length === 0
+          ? m.conversation.composePlaceholderSelf
+          : interpolate(m.conversation.composePlaceholder, { name: title }),
+    };
+  }
+  const channel =
+    store.channels.streams.get(narrow.channelId)?.name ??
+    m.channels.unknownChannel;
+  if (narrow.kind === "channel") {
+    return {
+      title: channel,
+      placeholder: interpolate(m.conversation.composeChannelPlaceholder, {
+        name: channel,
+      }),
+    };
+  }
+  const topic = topicDisplayName(narrow.topic, store.emptyTopicDisplayName);
+  return {
+    title: topic,
+    placeholder: interpolate(m.conversation.composeTopicPlaceholder, {
+      channel,
+      topic,
+    }),
+  };
+};
+
 /**
- * One DM conversation: its messages, newest at the bottom, older ones fetched
- * as the user scrolls up, and the box to write in.
+ * The messages of one narrow, newest at the bottom, older ones fetched as the
+ * user scrolls up, and the box to write in. In a channel's narrow the box
+ * asks for the topic too.
  */
-export const ConversationScreen = (props: { narrow: DmNarrow }) => {
+export const ConversationScreen = (props: { narrow: Narrow }) => {
   const m = useMessages();
+  const router = useRouter();
   const headerHeight = useHeaderHeight();
   const store = usePerAccountStore();
-  const view = useMessageListView(store, props.narrow);
+  const { narrow } = props;
+  const view = useMessageListView(store, narrow);
   const outbox = useWatch(store.messages.outbox);
   const spinner = useThemeColor("--muted-foreground");
+  const [topic, setTopic] = useState("");
+  const [sentCount, setSentCount] = useState(0);
 
-  const title = conversationTitle(store, props.narrow, m.dms.you);
-  const others = otherRecipientIds(props.narrow, store.selfUserId);
+  const { title, placeholder } = describe(store, narrow, m);
 
   const pending = useMemo(
-    () => outbox.forNarrow(props.narrow.key),
-    // The outbox is read through its version.
+    () => outbox.forNarrow(narrow),
+    // The outbox is read through its version; the narrow is its key.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
-    [outbox.version, props.narrow.key],
+    [outbox.version, narrow.key],
   );
-
-  const placeholder =
-    others.length === 0
-      ? m.conversation.composePlaceholderSelf
-      : interpolate(m.conversation.composePlaceholder, { name: title });
 
   const status = view?.status ?? "unstarted";
   const loading = status === "unstarted" || status === "fetchingInitial";
+
+  const handleSend = (content: string) => {
+    const destination =
+      narrow.kind === "channel"
+        ? topicNarrow(narrow.channelId, topic.trim())
+        : narrow;
+    void store.messages.sendMessage(destination, content);
+    setSentCount((count) => count + 1);
+  };
 
   return (
     <KeyboardAvoidingView
@@ -62,6 +113,18 @@ export const ConversationScreen = (props: { narrow: DmNarrow }) => {
       className="flex-1 bg-background"
     >
       <Stack.Screen options={{ title }} />
+      {narrow.kind === "channel" ? (
+        <HeaderAction
+          label={m.channels.topics}
+          sf="list.bullet"
+          icon={List}
+          onPress={() =>
+            router.push(
+              `/account/${store.accountId}/channel/${narrow.channelId}/topics`,
+            )
+          }
+        />
+      ) : null}
 
       {loading ? (
         <View className="flex-1 items-center justify-center gap-3">
@@ -78,12 +141,31 @@ export const ConversationScreen = (props: { narrow: DmNarrow }) => {
           </_Button>
         </View>
       ) : (
-        view && <MessageList store={store} view={view} outbox={pending} />
+        view && (
+          <MessageList
+            store={store}
+            view={view}
+            outbox={pending}
+            sentCount={sentCount}
+          />
+        )
       )}
 
       <ComposeBox
         placeholder={placeholder}
-        onSend={(content) => store.messages.sendMessage(props.narrow, content)}
+        onSend={handleSend}
+        topic={
+          narrow.kind === "channel"
+            ? {
+                value: topic,
+                onChange: setTopic,
+                placeholder: store.mandatoryTopics
+                  ? m.conversation.topicPlaceholder
+                  : store.emptyTopicDisplayName,
+                required: store.mandatoryTopics,
+              }
+            : undefined
+        }
       />
       {PERF_HUD_ENABLED ? <PerfHud /> : null}
     </KeyboardAvoidingView>

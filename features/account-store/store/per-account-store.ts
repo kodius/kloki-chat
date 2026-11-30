@@ -1,18 +1,38 @@
 import { Notifier } from "../../../lib/store/notifier.ts";
-import type { InitialSnapshot, ZulipEvent } from "../../../lib/zulip/types.ts";
+import type {
+  ChannelTopic,
+  InitialSnapshot,
+  ZulipEvent,
+} from "../../../lib/zulip/types.ts";
+import { ChannelStore } from "../../channels/store/channel-store.ts";
+import { Topics } from "../../channels/store/topics.ts";
 import { RecentDmConversations } from "../../dms/store/recent-dm-conversations.ts";
 import {
   MessageStore,
   type MessagesApi,
 } from "../../messages/store/message-store.ts";
 import { Outbox } from "../../messages/store/outbox.ts";
+import { Unreads } from "../../unreads/store/unreads.ts";
 import { UserStore } from "../../users/store/user-store.ts";
+
+/** The requests about channels that screens make through the store. */
+export type ChannelsApi = {
+  getTopics: (channelId: number) => Promise<ChannelTopic[]>;
+  subscribe: (channelName: string) => Promise<void>;
+  unsubscribe: (channelName: string) => Promise<void>;
+};
 
 /** For a store that never fetches or sends, as in tests of other parts. */
 const OFFLINE_API: MessagesApi = {
   getMessages: () => Promise.reject(new Error("offline")),
   sendMessage: () => Promise.reject(new Error("offline")),
   markMessagesRead: () => Promise.reject(new Error("offline")),
+};
+
+const OFFLINE_CHANNELS_API: ChannelsApi = {
+  getTopics: () => Promise.reject(new Error("offline")),
+  subscribe: () => Promise.reject(new Error("offline")),
+  unsubscribe: () => Promise.reject(new Error("offline")),
 };
 
 /** How many events the debug log keeps. */
@@ -56,6 +76,10 @@ export class PerAccountStore extends Notifier {
   realmIconUrl: string;
   selfFullName: string;
   selfEmail: string;
+  /** Whether a channel message must name a topic. */
+  mandatoryTopics: boolean;
+  /** What the topic with the empty name is called. */
+  emptyTopicDisplayName: string;
 
   lastEventId: number;
   /** The latest events, newest first, for the debug screen. */
@@ -64,12 +88,17 @@ export class PerAccountStore extends Notifier {
   readonly users: UserStore;
   readonly recentDms: RecentDmConversations;
   readonly messages: MessageStore;
+  readonly channels: ChannelStore;
+  readonly unreads: Unreads;
+  readonly topics: Topics;
+  readonly channelsApi: ChannelsApi;
 
   constructor(init: {
     accountId: number;
     realmUrl: string;
     snapshot: InitialSnapshot;
     messagesApi?: MessagesApi;
+    channelsApi?: ChannelsApi;
     outbox?: Outbox;
     authHeaders?: Record<string, string>;
   }) {
@@ -89,6 +118,20 @@ export class PerAccountStore extends Notifier {
     this.selfFullName = snapshot.full_name;
     this.selfEmail = snapshot.email;
     this.authHeaders = init.authHeaders ?? {};
+    this.mandatoryTopics = snapshot.realm_mandatory_topics;
+    this.emptyTopicDisplayName =
+      snapshot.realm_empty_topic_display_name ?? "general chat";
+    this.channelsApi = init.channelsApi ?? OFFLINE_CHANNELS_API;
+
+    this.channels = new ChannelStore(snapshot);
+    this.unreads = new Unreads({
+      initial: snapshot.unread_msgs,
+      selfUserId: snapshot.user_id,
+      channels: this.channels,
+    });
+    this.topics = new Topics((channelId) =>
+      this.channelsApi.getTopics(channelId),
+    );
 
     this.users = new UserStore(snapshot);
     this.recentDms = new RecentDmConversations(
@@ -100,12 +143,20 @@ export class PerAccountStore extends Notifier {
       outbox: init.outbox ?? new Outbox(),
       selfUserId: snapshot.user_id,
       queueId: snapshot.queue_id,
+      // A channel's list leaves out its muted topics.
+      isVisible: (narrow, message) =>
+        narrow.kind !== "channel" ||
+        this.channels.isTopicVisibleInChannel(
+          narrow.channelId,
+          message.subject,
+        ),
     });
   }
 
   /** The store was replaced, or the account removed. */
   dispose(): void {
     this.messages.dispose();
+    this.topics.dispose();
   }
 
   /**
@@ -125,11 +176,32 @@ export class PerAccountStore extends Notifier {
         break;
       case "message": {
         const message = this.messages.handleMessageEvent(event);
-        if (message) this.recentDms.handleMessage(message);
+        if (message) {
+          this.recentDms.handleMessage(message);
+          this.unreads.handleMessage(message);
+          this.topics.handleMessage(message);
+        }
         break;
       }
       case "update_message_flags":
         this.messages.handleUpdateMessageFlagsEvent(event);
+        this.unreads.handleUpdateMessageFlagsEvent(event);
+        break;
+      case "update_message":
+        this.unreads.handleUpdateMessageEvent(event);
+        this.topics.handleUpdateMessageEvent(event);
+        break;
+      case "delete_message":
+        this.unreads.handleDeleteMessageEvent(event);
+        break;
+      case "stream":
+        this.channels.handleStreamEvent(event);
+        break;
+      case "subscription":
+        this.channels.handleSubscriptionEvent(event);
+        break;
+      case "user_topic":
+        this.channels.handleUserTopicEvent(event);
         break;
     }
 
@@ -144,6 +216,8 @@ export class PerAccountStore extends Notifier {
   private handleRealmEvent(event: ZulipEvent): void {
     if (event.op === "update" && event.property === "name") {
       if (typeof event.value === "string") this.realmName = event.value;
+    } else if (event.op === "update" && event.property === "mandatory_topics") {
+      if (typeof event.value === "boolean") this.mandatoryTopics = event.value;
     } else if (event.op === "update_dict" && event.property === "default") {
       const data = event.data as Record<string, unknown> | undefined;
       if (typeof data?.name === "string") this.realmName = data.name;

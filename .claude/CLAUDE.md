@@ -94,7 +94,13 @@ iOS is the reference for how it should feel; Android gets its own native equival
   A lost queue or an unexpected error replaces the whole store.
   Nothing else may change a store: all server data arrives as the snapshot or an event.
   Each kind of data is a substore owned by `PerAccountStore`
-  (`users`, `recentDms`, `messages`), built from the snapshot and fed from `handleEvent`.
+  (`users`, `recentDms`, `messages`, `channels`, `unreads`, `topics`),
+  built from the snapshot and fed from `handleEvent`.
+  What a screen asks the server to change (join a channel, mark as read)
+  goes out as a request and comes back as an event; the request's answer changes nothing.
+- **Narrows** (`features/messages/helpers/narrow.ts`): a DM conversation, a channel, or a topic,
+  compared by `key`. A topic's name is case-insensitive (`topicKey`) and may be empty
+  (shown as `store.emptyTopicDisplayName`). `narrowPath` is the route of a narrow.
 - **Message lists**: a screen opens a `MessageListView` for its narrow
   (`useMessageListView`) and the store hands it every message event.
   Sent messages wait in the account's `Outbox`, which outlives its stores.
@@ -107,6 +113,9 @@ iOS is the reference for how it should feel; Android gets its own native equival
   An unknown element becomes an `unimplemented` node that shows its text.
 - **Routes**: an account's screens live under `app/account/[accountId]/`,
   whose layout provides the store (`usePerAccountStore`).
+  `(tabs)/` is the native tab bar, each tab a stack with the native large title
+  (`tabStackOptions`); every other screen is pushed on the account's stack, above the tabs.
+  A header button is a `HeaderAction`.
 
 ### Pure modules and tests
 
@@ -118,7 +127,8 @@ The test goes next to the file as `*.test.ts`.
 A fake server for the event queue is in `update-machine.test.ts`.
 Example server data (users, snapshot, messages) is in `lib/test/example-data.ts`;
 add builders there rather than writing objects out in tests.
-`scripts/dev/seed-messages.mjs` fills a dev account with a long, varied conversation.
+`scripts/dev/seed-messages.mjs` fills a dev account with a long, varied conversation,
+`scripts/dev/seed-channels.mjs` its channel with topics of every kind.
 
 ## App identity
 

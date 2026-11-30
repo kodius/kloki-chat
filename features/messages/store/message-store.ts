@@ -1,5 +1,5 @@
 import type { Message, ZulipEvent } from "../../../lib/zulip/types.ts";
-import type { Narrow } from "../helpers/narrow.ts";
+import type { Narrow, SendableNarrow } from "../helpers/narrow.ts";
 import {
   MessageListView,
   type GetMessagesArgs,
@@ -11,7 +11,7 @@ import { ReadMarker } from "./read-marker.ts";
 export type MessagesApi = {
   getMessages: (args: GetMessagesArgs) => Promise<GetMessagesResult>;
   sendMessage: (args: {
-    narrow: Narrow;
+    narrow: SendableNarrow;
     content: string;
     queueId: string;
     localId: string;
@@ -32,6 +32,7 @@ export class MessageStore {
   private readonly api: MessagesApi;
   private readonly selfUserId: number;
   private readonly queueId: string;
+  private readonly isVisible?: (narrow: Narrow, message: Message) => boolean;
   private readonly views = new Set<MessageListView>();
 
   constructor(init: {
@@ -39,7 +40,9 @@ export class MessageStore {
     outbox: Outbox;
     selfUserId: number;
     queueId: string;
+    isVisible?: (narrow: Narrow, message: Message) => boolean;
   }) {
+    this.isVisible = init.isVisible;
     this.api = init.api;
     this.outbox = init.outbox;
     this.selfUserId = init.selfUserId;
@@ -52,6 +55,7 @@ export class MessageStore {
       narrow,
       selfUserId: this.selfUserId,
       getMessages: (args) => this.api.getMessages(args),
+      isVisible: (message) => this.isVisible?.(narrow, message) ?? true,
     });
     this.views.add(view);
     return view;
@@ -110,7 +114,7 @@ export class MessageStore {
    * it there as failed, for `retry`.
    */
   async sendMessage(
-    narrow: Narrow,
+    narrow: SendableNarrow,
     content: string,
     now: number = Date.now(),
   ): Promise<void> {
@@ -136,7 +140,7 @@ export class MessageStore {
 
   private async send(
     localId: string,
-    narrow: Narrow,
+    narrow: SendableNarrow,
     content: string,
   ): Promise<void> {
     try {

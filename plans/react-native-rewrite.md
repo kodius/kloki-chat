@@ -183,9 +183,27 @@ Ends with a go / no-go note in the plan.
 
 ### Acceptance criteria
 
-- [ ] Subscriptions, topics and counts update live from events.
-- [ ] Sending in a channel narrow asks for a topic. Sending in a topic narrow goes to that topic.
-- [ ] Subscribing or unsubscribing from the all-channels page updates the Channels tab.
+- [x] Subscriptions, topics and counts update live from events.
+- [x] Sending in a channel narrow asks for a topic. Sending in a topic narrow goes to that topic.
+- [x] Subscribing or unsubscribing from the all-channels page updates the Channels tab.
+
+### Decisions made here
+
+- **The tab bar started here**, not in Phase 5: native tabs (`NativeTabs`) with Channels and Direct messages, SF Symbols on iOS and Material icons on Android. Each tab is a stack of its own with the native large title. Screens pushed from a tab go on the account's stack, above the tab bar. Phase 5 adds Inbox, Feed and Menu.
+- **The unreads model was built here** too, because the channel and topic counts need it: topics and DMs from `unread_msgs`, kept by `message`, `update_message_flags`, `update_message` (moves, mentions) and `delete_message`. Phase 5 builds the Inbox and bulk mark-as-read on it.
+- **Routes**: a channel's messages are `channel/[channelId]`, one topic's are the same route with `?topic=` (a topic's name can be empty or hold a slash, so it can't be a path segment). `channel/[channelId]/topics` is the topic list, `all-channels` the page to join and leave.
+- **As in the Flutter app**, tapping a channel opens all its messages, with a header button to its topics; the topic list has one back to the channel's messages. In a channel's list each run of a topic has a row naming it, which opens the topic.
+- **A channel's list leaves out its muted topics.** Fetching goes on from where the last batch ended, not from the last message shown, so a batch of only muted messages can't stall it.
+- **The topic field**: required when the realm says so (`realm_mandatory_topics`); otherwise empty means the realm's "general chat" topic. It keeps its value after a send. Topic autocomplete comes with Phase 9.
+- **Header buttons** are native bar buttons with SF Symbols on iOS (`Stack.Toolbar`). On Android that API needs Jetpack Compose from `@expo/ui`, so there the button is an icon in the native header's right slot.
+- **Joining and leaving** is a native switch per channel. Leaving a private channel asks first, since coming back needs an invitation.
+- After sending, the list scrolls to its end.
+
+### Not checked
+
+- **Android**: the tabs, headers and screens of this phase were only run on the iOS simulator (the emulator on this Mac stalls). To be run on a real phone with the Phase 3b measurement.
+- **Several channels, a pinned and a private one, a muted channel**: the dev realm has one channel and the test account may not create more. Those paths are covered by tests of the store, not seen on screen.
+- Moving and deleting messages don't change an open message list yet (Phase 10); the counts and the topic list do follow.
 
 ---
 

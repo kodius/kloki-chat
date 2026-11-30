@@ -2,6 +2,9 @@ import { Stack, useLocalSearchParams } from "expo-router";
 
 import { PerAccountStoreProvider } from "@/features/account-store/components/per-account-store-provider";
 import { useThemeColor } from "@/hooks/use-theme-color";
+import { FONT_FAMILY } from "@/lib/fonts";
+
+export const unstable_settings = { initialRouteName: "(tabs)" };
 
 export default function AccountLayout() {
   const { accountId } = useLocalSearchParams<{ accountId: string }>();
@@ -16,11 +19,12 @@ export default function AccountLayout() {
           headerBackButtonDisplayMode: "minimal",
           headerShadowVisible: false,
           headerStyle: { backgroundColor: background },
+          headerTitleStyle: { fontFamily: FONT_FAMILY },
           headerTintColor: foreground,
           contentStyle: { backgroundColor: background },
         }}
       >
-        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack>
     </PerAccountStoreProvider>
   );

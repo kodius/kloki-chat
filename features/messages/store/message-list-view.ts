@@ -70,6 +70,13 @@ export class MessageListView extends Notifier {
     args: GetMessagesArgs,
   ) => Promise<GetMessagesResult>;
   private readonly selfUserId: number;
+  private readonly isVisible: (message: Message) => boolean;
+  /**
+   * The ends of what was fetched, which may lie beyond the ends of
+   * `messages`: a batch can be all hidden messages.
+   */
+  private oldestFetchedId: number | null = null;
+  private newestFetchedId: number | null = null;
   private disposed = false;
   private backoff: BackoffMachine | null = null;
 
@@ -77,8 +84,11 @@ export class MessageListView extends Notifier {
     narrow: Narrow;
     selfUserId: number;
     getMessages: (args: GetMessagesArgs) => Promise<GetMessagesResult>;
+    /** Messages failing this are left out, as those of a muted topic. */
+    isVisible?: (message: Message) => boolean;
   }) {
     super();
+    this.isVisible = init.isVisible ?? (() => true);
     this.narrow = init.narrow;
     this.selfUserId = init.selfUserId;
     this.getMessages = init.getMessages;
@@ -110,7 +120,8 @@ export class MessageListView extends Notifier {
       return;
     }
     if (this.disposed) return;
-    this.messages = mergeById(this.messages, result.messages);
+    this.take(result);
+    this.messages = mergeById(this.messages, this.visible(result.messages));
     this.haveOldest = result.foundOldest;
     this.haveNewest = result.foundNewest;
     // With nothing unread the server anchors past the newest message, and
@@ -124,20 +135,22 @@ export class MessageListView extends Notifier {
   }
 
   fetchOlder(): Promise<void> {
+    const anchor = this.oldestFetchedId;
+    if (this.haveOldest || anchor === null) return Promise.resolve();
     const oldest = this.messages[0];
-    if (this.haveOldest || !oldest) return Promise.resolve();
-    return this.fetchMore("fetchingOlder", oldest.id, (result) => {
-      if (result.messages.length > 0) this.runStartIds.add(oldest.id);
-      this.messages = mergeById(result.messages, this.messages);
+    return this.fetchMore("fetchingOlder", anchor, (result) => {
+      const older = this.visible(result.messages);
+      if (older.length > 0 && oldest) this.runStartIds.add(oldest.id);
+      this.messages = mergeById(older, this.messages);
       this.haveOldest = result.foundOldest;
     });
   }
 
   fetchNewer(): Promise<void> {
-    const newest = this.messages[this.messages.length - 1];
-    if (this.haveNewest || !newest) return Promise.resolve();
-    return this.fetchMore("fetchingNewer", newest.id, (result) => {
-      this.messages = mergeById(this.messages, result.messages);
+    const anchor = this.newestFetchedId;
+    if (this.haveNewest || anchor === null) return Promise.resolve();
+    return this.fetchMore("fetchingNewer", anchor, (result) => {
+      this.messages = mergeById(this.messages, this.visible(result.messages));
       this.haveNewest = result.foundNewest;
     });
   }
@@ -168,14 +181,28 @@ export class MessageListView extends Notifier {
     }
     if (this.disposed) return;
     this.backoff = null;
+    this.take(result);
     apply(result);
     this.setStatus("idle");
+  }
+
+  private visible(messages: Message[]): Message[] {
+    return messages.filter(this.isVisible);
+  }
+
+  private take(result: GetMessagesResult): void {
+    const first = result.messages[0];
+    const last = result.messages[result.messages.length - 1];
+    if (!first || !last) return;
+    this.oldestFetchedId = Math.min(this.oldestFetchedId ?? first.id, first.id);
+    this.newestFetchedId = Math.max(this.newestFetchedId ?? last.id, last.id);
   }
 
   /** A message the event queue brought. */
   handleMessage(message: Message): void {
     if (!this.haveNewest) return;
     if (!narrowContainsMessage(this.narrow, message, this.selfUserId)) return;
+    if (!this.isVisible(message)) return;
     this.messages = mergeById(this.messages, [message]);
     this.notify();
   }

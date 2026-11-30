@@ -6,6 +6,9 @@ import type {
   DisplayRecipientUser,
   InitialSnapshot,
   Message,
+  Subscription,
+  UnreadMessagesSnapshot,
+  ZulipStream,
   ZulipUser,
 } from "../zulip/types.ts";
 
@@ -35,6 +38,42 @@ export const thirdUser = user({
   email: "ivo@kodius.com",
 });
 
+export const unreadMsgs = (
+  overrides: Partial<UnreadMessagesSnapshot> = {},
+): UnreadMessagesSnapshot => ({
+  streams: [],
+  pms: [],
+  huddles: [],
+  mentions: [],
+  old_unreads_missing: false,
+  ...overrides,
+});
+
+let lastStreamId = 100;
+
+export const stream = (overrides: Partial<ZulipStream> = {}): ZulipStream => {
+  const stream_id = overrides.stream_id ?? ++lastStreamId;
+  return {
+    stream_id,
+    name: `channel ${stream_id}`,
+    description: "",
+    invite_only: false,
+    is_web_public: false,
+    is_archived: false,
+    ...overrides,
+  };
+};
+
+export const subscription = (
+  overrides: Partial<Subscription> = {},
+): Subscription => ({
+  ...stream(overrides),
+  color: "#76ce90",
+  is_muted: false,
+  pin_to_top: false,
+  ...overrides,
+});
+
 export const snapshot = (
   overrides: Partial<InitialSnapshot> = {},
 ): InitialSnapshot => ({
@@ -52,6 +91,13 @@ export const snapshot = (
   realm_non_active_users: [],
   cross_realm_bots: [],
   recent_private_conversations: [],
+  subscriptions: [],
+  unsubscribed: [],
+  never_subscribed: [],
+  unread_msgs: unreadMsgs(),
+  user_topics: [],
+  realm_mandatory_topics: false,
+  realm_empty_topic_display_name: "general chat",
   ...overrides,
 });
 
@@ -81,6 +127,28 @@ export const dmMessage = (
     ...new Map([from, ...to].map((u) => [u.user_id, recipient(u)])).values(),
   ],
   subject: "",
+  flags: [],
+  ...overrides,
+});
+
+/** A message from `from` in a channel's topic, with a fresh, increasing id. */
+export const streamMessage = (
+  from: ZulipUser,
+  channel: Pick<ZulipStream, "stream_id" | "name">,
+  topic: string,
+  overrides: Partial<Message> = {},
+): Message => ({
+  id: ++lastMessageId,
+  sender_id: from.user_id,
+  sender_full_name: from.full_name,
+  sender_email: from.email,
+  avatar_url: null,
+  content: "<p>Hello</p>",
+  timestamp: 1_764_230_400,
+  type: "stream",
+  display_recipient: channel.name,
+  stream_id: channel.stream_id,
+  subject: topic,
   flags: [],
   ...overrides,
 });

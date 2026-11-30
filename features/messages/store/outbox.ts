@@ -1,5 +1,9 @@
 import { Notifier } from "../../../lib/store/notifier.ts";
-import type { Narrow } from "../helpers/narrow.ts";
+import {
+  narrowContains,
+  type Narrow,
+  type SendableNarrow,
+} from "../helpers/narrow.ts";
 
 /**
  * - `sending`: the request is out.
@@ -10,7 +14,7 @@ export type OutboxState = "sending" | "sent" | "failed";
 
 export type OutboxMessage = {
   localId: string;
-  narrow: Narrow;
+  narrow: SendableNarrow;
   content: string;
   /** Milliseconds since the epoch. */
   createdAt: number;
@@ -67,7 +71,9 @@ export class Outbox extends Notifier {
     this.notify();
   }
 
-  forNarrow(narrowKey: string): OutboxMessage[] {
-    return this.messages.filter((message) => message.narrow.key === narrowKey);
+  forNarrow(narrow: Narrow): OutboxMessage[] {
+    return this.messages.filter((message) =>
+      narrowContains(narrow, message.narrow),
+    );
   }
 }
