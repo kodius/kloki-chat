@@ -7,6 +7,8 @@ export const FETCH_BATCH_SIZE = 100;
 
 export type Anchor = "newest" | "first_unread" | number;
 
+export type InitialAnchor = "first_unread" | "newest" | number;
+
 export type GetMessagesArgs = {
   narrow: Narrow;
   anchor: Anchor;
@@ -60,6 +62,11 @@ export class MessageListView extends Notifier {
    */
   initialAnchorMessageId: number | null = null;
   /**
+   * The message the list was asked to open at (a link to it was followed),
+   * or the nearest one after it if it isn't in the narrow.
+   */
+  initialTargetMessageId: number | null = null;
+  /**
    * Each message that was the oldest loaded when an older batch came in.
    * They keep showing their sender, so that no row above the screen changes
    * when a batch is prepended; see `buildListItems`.
@@ -71,7 +78,7 @@ export class MessageListView extends Notifier {
   ) => Promise<GetMessagesResult>;
   private readonly selfUserId: number;
   private readonly isVisible: (message: Message) => boolean;
-  private readonly initialAnchor: "first_unread" | "newest";
+  private readonly initialAnchor: InitialAnchor;
   /**
    * The ends of what was fetched, which may lie beyond the ends of
    * `messages`: a batch can be all hidden messages.
@@ -87,8 +94,11 @@ export class MessageListView extends Notifier {
     getMessages: (args: GetMessagesArgs) => Promise<GetMessagesResult>;
     /** Messages failing this are left out, as those of a muted topic. */
     isVisible?: (message: Message) => boolean;
-    /** Where to open; the first unread message when not given. */
-    anchor?: "first_unread" | "newest";
+    /**
+     * Where to open: the first unread message when not given; a number is
+     * the id of a message to open at.
+     */
+    anchor?: InitialAnchor;
   }) {
     super();
     this.isVisible = init.isVisible ?? (() => true);
@@ -139,6 +149,8 @@ export class MessageListView extends Notifier {
       !anchored.flags.includes("read")
         ? anchored.id
         : null;
+    this.initialTargetMessageId =
+      typeof this.initialAnchor === "number" ? (anchored?.id ?? null) : null;
     this.setStatus("idle");
   }
 

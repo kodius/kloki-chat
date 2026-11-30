@@ -31,3 +31,14 @@ export const formatDay = (
     ...(sameYear ? {} : { year: "numeric" }),
   });
 };
+
+/** A moment in the device's time zone: "Fri, 8 Mar 2024, 00:00". */
+export const formatDateTime = (iso: string, lang: Lang): string =>
+  new Date(iso).toLocaleString(LOCALE[lang], {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });

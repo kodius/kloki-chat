@@ -12,16 +12,26 @@ export const VIEWS_SETTINGS: readonly ViewsSetting[] = [
   "never",
 ];
 
+/** Where a link to a web page opens: inside the app, or in the browser app. */
+export type BrowserSetting = "inApp" | "external";
+
+export const BROWSER_SETTINGS: readonly BrowserSetting[] = [
+  "inApp",
+  "external",
+];
+
 export type Settings = {
   /** Which lists open at the first unread message, not at the newest. */
   visitFirstUnread: ViewsSetting;
   /** Which lists mark messages as read as they scroll into view. */
   markReadOnScroll: ViewsSetting;
+  browser: BrowserSetting;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
   visitFirstUnread: "conversations",
   markReadOnScroll: "conversations",
+  browser: "inApp",
 };
 
 export const appliesToNarrow = (
@@ -40,12 +50,16 @@ export const parseSettings = (stored: string | null): Settings => {
   } catch {
     // Unreadable: the defaults.
   }
-  const pick = (key: keyof Settings): ViewsSetting =>
-    VIEWS_SETTINGS.includes(raw[key] as ViewsSetting)
-      ? (raw[key] as ViewsSetting)
+  const pick = <K extends keyof Settings>(
+    key: K,
+    allowed: readonly Settings[K][],
+  ): Settings[K] =>
+    allowed.includes(raw[key] as Settings[K])
+      ? (raw[key] as Settings[K])
       : DEFAULT_SETTINGS[key];
   return {
-    visitFirstUnread: pick("visitFirstUnread"),
-    markReadOnScroll: pick("markReadOnScroll"),
+    visitFirstUnread: pick("visitFirstUnread", VIEWS_SETTINGS),
+    markReadOnScroll: pick("markReadOnScroll", VIEWS_SETTINGS),
+    browser: pick("browser", BROWSER_SETTINGS),
   };
 };

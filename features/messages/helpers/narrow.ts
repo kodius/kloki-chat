@@ -229,25 +229,30 @@ export const narrowFromParam = (
   return dmNarrow(ids, selfUserId);
 };
 
-/** The route of a narrow's message list, under its account. */
+/**
+ * The route of a narrow's message list, under its account; with `near`, to
+ * open it at that message.
+ */
 export const narrowPath = (
   accountId: number,
   narrow: Narrow,
+  near: number | null = null,
 ):
   | `/account/${number}/dm/${string}`
   | `/account/${number}/channel/${number}`
-  | `/account/${number}/channel/${number}?topic=${string}`
+  | `/account/${number}/channel/${number}?${string}`
   | `/account/${number}/feed`
   | `/account/${number}/mentions`
   | `/account/${number}/starred` => {
   const base = `/account/${accountId}` as const;
+  const nearQuery = near === null ? "" : (`?near=${near}` as const);
   switch (narrow.kind) {
     case "dm":
-      return `${base}/dm/${narrowToParam(narrow)}`;
+      return `${base}/dm/${narrowToParam(narrow)}${nearQuery}`;
     case "channel":
-      return `${base}/channel/${narrow.channelId}`;
+      return `${base}/channel/${narrow.channelId}${nearQuery}`;
     case "topic":
-      return `${base}/channel/${narrow.channelId}?topic=${encodeURIComponent(narrow.topic)}`;
+      return `${base}/channel/${narrow.channelId}?topic=${encodeURIComponent(narrow.topic)}${near === null ? "" : `&near=${near}`}`;
     case "combined":
       return `${base}/feed`;
     case "mentions":
@@ -256,3 +261,7 @@ export const narrowPath = (
       return `${base}/starred`;
   }
 };
+
+/** A route's `near` parameter: a message id, or nothing usable. */
+export const nearFromParam = (param: string | undefined): number | null =>
+  param !== undefined && /^\d+$/.test(param) ? Number(param) : null;

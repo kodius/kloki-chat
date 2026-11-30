@@ -87,8 +87,16 @@ export const en = {
     never: "Never",
     conversationsHint:
       "A conversation is one topic or one direct message thread.",
+    links: "Links",
+    browser: "Open links with",
+    inApp: "In-app browser",
+    external: "Browser app",
     debug: "Connection details",
     signOut: "Sign out",
+  },
+  content: {
+    spoiler: "Spoiler",
+    linkFailedTitle: "Couldn't open the link",
   },
   conversation: {
     topicPlaceholder: "Topic",

@@ -4,6 +4,7 @@ import {
   MessageListView,
   type GetMessagesArgs,
   type GetMessagesResult,
+  type InitialAnchor,
 } from "./message-list-view.ts";
 import type { Outbox } from "./outbox.ts";
 import { ReadMarker } from "./read-marker.ts";
@@ -64,7 +65,7 @@ export class MessageStore {
 
   openView(
     narrow: Narrow,
-    options: { anchor?: "first_unread" | "newest" } = {},
+    options: { anchor?: InitialAnchor } = {},
   ): MessageListView {
     const view = new MessageListView({
       narrow,

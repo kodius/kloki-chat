@@ -16,6 +16,8 @@ const noSubscription = () => () => {};
 export const useMessageListView = (
   store: PerAccountStore,
   narrow: Narrow,
+  /** A message to open at, whatever the settings say. */
+  nearMessageId: number | null = null,
 ): MessageListView | null => {
   const [view, setView] = useState<MessageListView | null>(null);
   const narrowKey = narrow.key;
@@ -24,9 +26,11 @@ export const useMessageListView = (
     // The setting as it is when the list opens: changing it later doesn't
     // move a list that is already on screen.
     const opened = store.messages.openView(narrow, {
-      anchor: appliesToNarrow(settingsStore.values.visitFirstUnread, narrow)
-        ? "first_unread"
-        : "newest",
+      anchor:
+        nearMessageId ??
+        (appliesToNarrow(settingsStore.values.visitFirstUnread, narrow)
+          ? "first_unread"
+          : "newest"),
     });
     // The list is an external resource with a lifetime: opening it is this
     // effect's job, and the screen has to learn which one it got.
@@ -36,7 +40,7 @@ export const useMessageListView = (
     return () => store.messages.closeView(opened);
     // The narrow is the same narrow for as long as its key is.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
-  }, [store, narrowKey]);
+  }, [store, narrowKey, nearMessageId]);
 
   useSyncExternalStore(
     view?.subscribe ?? noSubscription,

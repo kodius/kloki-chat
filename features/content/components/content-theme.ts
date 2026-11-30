@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo } from "react";
-import type { TextStyle, ViewStyle } from "react-native";
+import { useColorScheme, type TextStyle, type ViewStyle } from "react-native";
 
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { FONT_FAMILY } from "@/lib/fonts";
@@ -20,7 +20,14 @@ export type ContentTheme = {
   emphasis: TextStyle;
   deleted: TextStyle;
   link: TextStyle;
+  /** A mention of someone else. */
   mention: TextStyle;
+  /** A mention that reaches the reader: of them, or of everyone. */
+  mentionSelf: TextStyle;
+  time: TextStyle;
+  spoilerHeader: ViewStyle;
+  spoilerBorder: string;
+  icon: string;
   inlineCode: TextStyle;
   heading: TextStyle[];
   paragraphGap: number;
@@ -39,12 +46,12 @@ export type ContentTheme = {
 export const useBuildContentTheme = (
   platformIsAndroid: boolean,
 ): ContentTheme => {
+  const isDark = useColorScheme() === "dark";
   const foreground = useThemeColor("--foreground");
   const muted = useThemeColor("--muted-foreground");
   const primary = useThemeColor("--primary");
   const card = useThemeColor("--card");
   const border = useThemeColor("--border");
-  const mentionBg = useThemeColor("--primary-100");
   const danger = useThemeColor("--danger-600");
   const success = useThemeColor("--success-700");
   const blue = useThemeColor("--blue-600");
@@ -64,11 +71,22 @@ export const useBuildContentTheme = (
       emphasis: { fontStyle: "italic" },
       deleted: { textDecorationLine: "line-through" },
       link: { color: primary },
-      mention: {
-        color: primary,
-        backgroundColor: mentionBg,
-        fontWeight: "600",
+      mention: { color: primary, fontWeight: "600" },
+      // The primary color washed out, so the text on it reads in both themes.
+      mentionSelf: {
+        color: foreground,
+        backgroundColor: `${primary}${isDark ? "66" : "2e"}`,
+        fontWeight: "700",
       },
+      time: { backgroundColor: card, fontWeight: "600" },
+      spoilerHeader: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        paddingVertical: 6,
+      },
+      spoilerBorder: border,
+      icon: muted,
       inlineCode: { fontFamily: mono, fontSize: 14, backgroundColor: card },
       heading: [26, 22, 19, 17, 16, 16].map((fontSize) => ({
         ...text,
@@ -117,7 +135,7 @@ export const useBuildContentTheme = (
     primary,
     card,
     border,
-    mentionBg,
+    isDark,
     danger,
     success,
     blue,

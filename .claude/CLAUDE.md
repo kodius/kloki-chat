@@ -115,6 +115,9 @@ iOS is the reference for how it should feel; Android gets its own native equival
   (`parse-content.ts`, cached per message) and drawn natively (`message-content.tsx`)
   with plain style objects from `ContentTheme`, not class names.
   An unknown element becomes an `unimplemented` node that shows its text.
+  A new kind of content is a node in `nodes.ts`, a case in the parser with a test
+  (take the HTML from the Flutter app's `test/model/content_test.dart`), and a case in the renderer.
+  Where a link leads is decided by `classifyLink` (pure, tested) and acted on by `useOpenLink`.
 - **Routes**: an account's screens live under `app/account/[accountId]/`,
   whose layout provides the store (`usePerAccountStore`).
   `(tabs)/` is the native tab bar, each tab a stack with the native large title
@@ -132,7 +135,10 @@ A fake server for the event queue is in `update-machine.test.ts`.
 Example server data (users, snapshot, messages) is in `lib/test/example-data.ts`;
 add builders there rather than writing objects out in tests.
 `scripts/dev/seed-messages.mjs` fills a dev account with a long, varied conversation,
-`scripts/dev/seed-channels.mjs` its channel with topics of every kind.
+`scripts/dev/seed-channels.mjs` its channel with topics of every kind,
+`scripts/dev/seed-content.mjs` one message per kind of formatting.
+The dev realm is shared with real people: a script must never mention anyone
+but the account itself, and should write to the DM with oneself where it can.
 
 ## App identity
 

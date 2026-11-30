@@ -33,8 +33,12 @@ test("stored settings, with defaults for what is missing or unknown", () => {
   assert.deepEqual(parseSettings('"a string"'), DEFAULT_SETTINGS);
   assert.deepEqual(
     parseSettings(
-      '{"markReadOnScroll":"never","visitFirstUnread":"sometimes"}',
+      '{"markReadOnScroll":"never","visitFirstUnread":"sometimes","browser":"external"}',
     ),
-    { visitFirstUnread: "conversations", markReadOnScroll: "never" },
+    {
+      visitFirstUnread: "conversations",
+      markReadOnScroll: "never",
+      browser: "external",
+    },
   );
 });

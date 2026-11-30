@@ -260,10 +260,27 @@ Ends with a go / no-go note in the plan.
 
 ### Acceptance criteria
 
-- [ ] Parser tests use HTML fixtures taken from the Flutter app's content test cases.
-- [ ] A test message using each construct renders correctly in light and dark.
-- [ ] A link to a narrow opens that narrow. A kloki.app link opens Kloki GO, or the store if GO isn't installed.
-- [ ] A list of a few hundred formatted messages scrolls without dropped frames on a mid-range Android phone.
+- [x] Parser tests use HTML fixtures taken from the Flutter app's content test cases. (The HTML of its mention, emoji, time, link, audio, math, list, spoiler, code block, table and rule cases; the expectations are written for this app's nodes.)
+- [x] A test message using each construct renders correctly in light and dark. (`scripts/dev/seed-content.mjs` sends them to the DM with oneself; looked at on the iOS simulator in both themes.)
+- [x] A link to a narrow opens that narrow. A kloki.app link opens Kloki GO, or the store if GO isn't installed. (With GO installed it opened GO. Without it the link opens in the browser, not the store: see below.)
+- [ ] A list of a few hundred formatted messages scrolls without dropped frames on a mid-range Android phone. **Not measured**, as in Phase 3b: it needs a real phone.
+
+### Decisions made here
+
+- **White space follows HTML**: a line break in the server's HTML is a space, only `<br>` breaks a line, and inline content found where blocks are expected (a list item's text) becomes a paragraph.
+- **More lenient than the Flutter parser** where it gave up on a whole block: a code block with highlighted lines or a token type not known is still drawn as code, its known tokens colored.
+- **Mentions**: one of the reader, or a wildcard, has a background; others are only colored. Whether the reader is in a mentioned group isn't looked at yet (user groups come with Phase 11).
+- **Math is its TeX source in code style** until Phase 8 draws it. The parser already tells inline from display math, and splits a paragraph around display formulas.
+- **Audio is a link to the file**, as in the Flutter app.
+- **Links**: one into the realm's own `#narrow/…` opens that narrow in the app, at the message it names (`near`, `with`). The old channel-by-name and `pm-with` forms are read too. A `kloki.app` / `dev.kloki.app` link is handed to the system, which opens Kloki GO when installed (GO claims those links) and the browser otherwise; this is what the Flutter app does, and the plan's "or the store" is dropped for it. Other web links open per a new setting (in-app browser by default, or the browser app), changed from the Menu.
+- **A message list can open at a given message** (`?near=` on the route). It shows no marker there yet.
+- **`--card` got a dark value** in `global.css`: Kloki GO has none, and the compose box and buttons were white in the dark theme.
+
+### Not checked
+
+- **Group mentions and custom realm emoji on screen**: the dev realm has neither; both are covered by parser tests.
+- **A link to an uploaded file** opens as a web link, which asks the browser to sign in. Phase 7 gives it the temporary URL the server issues.
+- Once, opening a conversation right after about 250 API requests from the seed scripts, the first fetch failed and "Try again" loaded it. Message fetches don't wait out a rate limit by themselves.
 
 ---
 

@@ -88,8 +88,16 @@ export const hr: Messages = {
     conversations: "Samo u razgovorima",
     never: "Nikad",
     conversationsHint: "Razgovor je jedna tema ili jedna nit privatnih poruka.",
+    links: "Poveznice",
+    browser: "Otvaraj poveznice u",
+    inApp: "Pregledniku unutar aplikacije",
+    external: "Aplikaciji preglednika",
     debug: "Detalji veze",
     signOut: "Odjava",
+  },
+  content: {
+    spoiler: "Spoiler",
+    linkFailedTitle: "Poveznica se nije mogla otvoriti",
   },
   conversation: {
     topicPlaceholder: "Tema",

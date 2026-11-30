@@ -13,6 +13,7 @@ import {
   useBuildContentTheme,
 } from "@/features/content/components/content-theme";
 import type { ContentContext } from "@/features/content/components/message-content";
+import { useOpenLink } from "@/features/content/hooks/use-open-link";
 import { DateRow } from "@/features/messages/components/date-row";
 import { MarkAsReadButton } from "@/features/messages/components/mark-as-read-button";
 import { MessageRow } from "@/features/messages/components/message-row";
@@ -22,11 +23,13 @@ import {
   buildListItems,
   type ListItem,
 } from "@/features/messages/helpers/list-items";
+import { formatDateTime } from "@/features/messages/helpers/format-time";
 import { isConversation } from "@/features/messages/helpers/narrow";
 import { unreadThrough } from "@/features/messages/helpers/unread-through";
 import type { MessageListView } from "@/features/messages/store/message-list-view";
 import type { OutboxMessage } from "@/features/messages/store/outbox";
 import { useThemeColor } from "@/hooks/use-theme-color";
+import { useLocale } from "@/lib/i18n/use-locale";
 import { useMessages } from "@/lib/i18n/use-messages";
 
 type Props = {
@@ -105,18 +108,30 @@ export const MessageList = ({
     ],
   );
 
-  // Where to open: at the marker above the first unread, when there is one.
+  // Where to open: at the message a link named, else at the marker above the
+  // first unread, when there is one.
   // Fixed at the first render with data; later changes must not move the list.
   const initialIndex = useRef<number | null | undefined>(undefined);
   if (initialIndex.current === undefined && items.length > 0) {
-    const marker = items.findIndex((item) => item.kind === "unreadMarker");
-    initialIndex.current = marker >= 0 ? marker : null;
+    const target = view.initialTargetMessageId;
+    const index = items.findIndex((item) =>
+      target === null
+        ? item.kind === "unreadMarker"
+        : item.kind === "message" && item.message.id === target,
+    );
+    initialIndex.current = index >= 0 ? index : null;
   }
 
+  const openLink = useOpenLink();
+  const { locale } = useLocale();
   const contentContext = useMemo<ContentContext>(
     () => ({
       realmUrl: store.realmUrl,
       imageHeaders: store.authHeaders,
+      selfUserId: store.selfUserId,
+      openLink,
+      formatDateTime: (iso) => formatDateTime(iso, locale),
+      spoilerLabel: m.content.spoiler,
       resolveUrl: (url) => {
         try {
           return new URL(url, `${store.realmUrl}/`).toString();
@@ -125,7 +140,14 @@ export const MessageList = ({
         }
       },
     }),
-    [store.realmUrl, store.authHeaders],
+    [
+      store.realmUrl,
+      store.authHeaders,
+      store.selfUserId,
+      openLink,
+      locale,
+      m.content.spoiler,
+    ],
   );
 
   const handleRetry = useCallback(

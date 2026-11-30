@@ -87,13 +87,17 @@ const describe = (
  * asks for the topic too; a view across channels and DMs has no box, as there
  * is no one place a message from it would go.
  */
-export const ConversationScreen = (props: { narrow: Narrow }) => {
+export const ConversationScreen = (props: {
+  narrow: Narrow;
+  /** A message to open at: the one a followed link pointed to. */
+  nearMessageId?: number | null;
+}) => {
   const m = useMessages();
   const router = useRouter();
   const headerHeight = useHeaderHeight();
   const store = usePerAccountStore();
   const { narrow } = props;
-  const view = useMessageListView(store, narrow);
+  const view = useMessageListView(store, narrow, props.nearMessageId ?? null);
   const outbox = useWatch(store.messages.outbox);
   const spinner = useThemeColor("--muted-foreground");
   const settings = useSettings();

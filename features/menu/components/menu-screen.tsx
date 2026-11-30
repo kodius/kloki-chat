@@ -16,8 +16,8 @@ import {
   STARRED_NARROW,
 } from "@/features/messages/helpers/narrow";
 import {
+  BROWSER_SETTINGS,
   VIEWS_SETTINGS,
-  type Settings,
 } from "@/features/settings/helpers/narrow-settings";
 import { useSettings } from "@/features/settings/hooks/use-settings";
 import { settingsStore } from "@/features/settings/store/settings-store";
@@ -38,7 +38,10 @@ export const MenuScreen = () => {
   const globalStore = useGlobalStore();
   const settings = useSettings();
 
-  const choose = (key: keyof Settings, title: string) =>
+  const choose = (
+    key: "visitFirstUnread" | "markReadOnScroll",
+    title: string,
+  ) =>
     chooseOption({
       title,
       message: m.menu.conversationsHint,
@@ -107,6 +110,24 @@ export const MenuScreen = () => {
           label={m.menu.markReadOnScroll}
           value={m.menu[settings.markReadOnScroll]}
           onPress={() => choose("markReadOnScroll", m.menu.markReadOnScroll)}
+        />
+      </Section>
+
+      <Section title={m.menu.links}>
+        <Row
+          label={m.menu.browser}
+          value={m.menu[settings.browser]}
+          onPress={() =>
+            chooseOption({
+              title: m.menu.browser,
+              options: BROWSER_SETTINGS.map((value) => ({
+                label: m.menu[value],
+                value,
+              })),
+              cancelLabel: m.channels.cancel,
+              onChoose: (value) => settingsStore.set("browser", value),
+            })
+          }
         />
       </Section>
 

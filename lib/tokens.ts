@@ -347,11 +347,7 @@ export const SEMANTIC = {
     ring: "#252525",
     logo: "#493DCC",
   },
-  // The app has no dark mode: nothing ever applies the `.dark` class, and
-  // switching the device to night changes not one pixel. This half is kept
-  // because `useThemeColor` is typed around both modes and has always carried
-  // these values; `card` is the one entry with no `.dark` declaration behind it,
-  // because `global.css` never had one either.
+  // The values of the dark block of `global.css`, which follows the device.
   dark: {
     background: "#212121",
     foreground: "#F7F7F7",

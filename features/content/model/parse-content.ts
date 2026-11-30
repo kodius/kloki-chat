@@ -1,6 +1,13 @@
 import { parseDocument } from "htmlparser2";
 
-import type { BlockNode, CodeSpan, InlineNode } from "./nodes.ts";
+import type {
+  BlockNode,
+  CodeSpan,
+  InlineNode,
+  MentionTarget,
+  TableCell,
+  TextAlign,
+} from "./nodes.ts";
 
 /** htmlparser2's node, as far as this parser looks at it. */
 type Dom = {
@@ -25,6 +32,15 @@ const textOf = (node: Dom): string =>
     ? (node.data ?? "")
     : (node.children ?? []).map(textOf).join("");
 
+const find = (node: Dom, test: (node: Dom) => boolean): Dom | null => {
+  for (const child of node.children ?? []) {
+    if (test(child)) return child;
+    const inside = find(child, test);
+    if (inside) return inside;
+  }
+  return null;
+};
+
 /** `emoji-1f1ed-1f1f7` → the emoji those code points spell. */
 const unicodeEmojiOf = (node: Dom): string | null => {
   const name = classes(node).find((value) =>
@@ -42,7 +58,72 @@ const unicodeEmojiOf = (node: Dom): string | null => {
   }
 };
 
-const parseInlines = (nodes: Dom[]): InlineNode[] => nodes.flatMap(parseInline);
+const MENTION_CLASSES = ["user-mention", "user-group-mention", "topic-mention"];
+
+const parseMention = (node: Dom): InlineNode | null => {
+  const own = classes(node);
+  const wildcardClass = own.includes("channel-wildcard-mention");
+  const known = [...MENTION_CLASSES, "channel-wildcard-mention", "silent"];
+  if (own.some((name) => !known.includes(name))) return null;
+
+  let target: MentionTarget;
+  if (own.includes("user-group-mention")) {
+    const groupId = Number(node.attribs?.["data-user-group-id"]);
+    if (!Number.isInteger(groupId)) return null;
+    target = { kind: "group", groupId };
+  } else if (
+    own.includes("topic-mention") ||
+    wildcardClass ||
+    // How a wildcard was marked before it had a class of its own.
+    node.attribs?.["data-user-id"] === "*"
+  ) {
+    target = { kind: "wildcard" };
+  } else {
+    const userId = Number(node.attribs?.["data-user-id"]);
+    target = {
+      kind: "user",
+      userId: Number.isInteger(userId) && userId > 0 ? userId : null,
+    };
+  }
+  return {
+    kind: "mention",
+    target,
+    silent: own.includes("silent"),
+    text: textOf(node),
+  };
+};
+
+/** The TeX a rendered formula was made from, which KaTeX keeps beside it. */
+const texOf = (node: Dom): string | null => {
+  const annotation = find(
+    node,
+    (child) =>
+      isTag(child, "annotation") &&
+      child.attribs?.encoding === "application/x-tex",
+  );
+  return annotation ? textOf(annotation).trim() : null;
+};
+
+/**
+ * Inline content. A line break in the HTML's own text is white space, as in
+ * a browser: only `<br>` breaks a line, and what follows one starts clean.
+ */
+const parseInlines = (nodes: Dom[]): InlineNode[] => {
+  const inlines = nodes.flatMap(parseInline);
+  const kept: InlineNode[] = [];
+  for (const node of inlines) {
+    if (node.kind !== "text") {
+      kept.push(node);
+      continue;
+    }
+    let text = node.text.replace(/[ \t]*\n[ \t]*/g, " ");
+    if (kept[kept.length - 1]?.kind === "lineBreak") {
+      text = text.replace(/^ +/, "");
+    }
+    if (text !== "") kept.push({ kind: "text", text });
+  }
+  return kept;
+};
 
 const parseInline = (node: Dom): InlineNode[] => {
   if (node.type === "text") {
@@ -62,66 +143,94 @@ const parseInline = (node: Dom): InlineNode[] => {
       return [{ kind: "deleted", children: parseInlines(children) }];
     case "code":
       return [{ kind: "inlineCode", text: textOf(node) }];
-    case "a":
-      return [
-        {
-          kind: "link",
-          href: node.attribs?.href ?? "",
-          children: parseInlines(children),
-        },
-      ];
+    case "a": {
+      const href = node.attribs?.href;
+      if (href === undefined) break;
+      return [{ kind: "link", href, children: parseInlines(children) }];
+    }
     case "span": {
       if (hasClass(node, "emoji")) {
         const emoji = unicodeEmojiOf(node);
         if (emoji) return [{ kind: "unicodeEmoji", emoji }];
+        break;
       }
-      if (
-        hasClass(node, "user-mention") ||
-        hasClass(node, "user-group-mention") ||
-        hasClass(node, "topic-mention")
-      ) {
-        const id = Number(node.attribs?.["data-user-id"]);
-        return [
-          {
-            kind: "mention",
-            userId: Number.isInteger(id) && id > 0 ? id : null,
-            text: textOf(node),
-          },
-        ];
+      if (MENTION_CLASSES.some((name) => hasClass(node, name))) {
+        const mention = parseMention(node);
+        if (mention) return [mention];
+        break;
+      }
+      if (hasClass(node, "katex")) {
+        const tex = texOf(node);
+        if (tex !== null) return [{ kind: "mathInline", tex }];
       }
       break;
     }
-    case "img":
-      if (hasClass(node, "emoji")) {
-        return [
-          {
-            kind: "imageEmoji",
-            src: node.attribs?.src ?? "",
-            alt: node.attribs?.alt ?? "",
-          },
-        ];
+    case "img": {
+      const { src, alt } = node.attribs ?? {};
+      if (hasClass(node, "emoji") && src !== undefined && alt !== undefined) {
+        return [{ kind: "imageEmoji", src, alt }];
       }
       break;
+    }
+    case "time": {
+      const datetime = node.attribs?.datetime ?? "";
+      // The server always writes UTC, with a Z.
+      if (datetime.endsWith("Z") && !Number.isNaN(Date.parse(datetime))) {
+        return [{ kind: "globalTime", datetime }];
+      }
+      break;
+    }
+    case "audio": {
+      // No player yet: a link to the file, named as the player would be.
+      const src = node.attribs?.src;
+      if (src === undefined) break;
+      const title =
+        node.attribs?.title ||
+        decodeURIComponentSafe(src.split("/").pop() ?? "") ||
+        src;
+      return [
+        { kind: "link", href: src, children: [{ kind: "text", text: title }] },
+      ];
+    }
   }
   const text = textOf(node);
   return text ? [{ kind: "unimplementedInline", text }] : [];
 };
 
-const parseCodeBlock = (node: Dom): BlockNode => {
+const decodeURIComponentSafe = (value: string): string => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
+
+const parseCodeBlock = (node: Dom): BlockNode | null => {
   const pre = isTag(node, "pre")
     ? node
     : (node.children ?? []).find((child) => isTag(child, "pre"));
-  const code =
-    (pre?.children ?? []).find((child) => isTag(child, "code")) ?? pre;
+  const code = (pre?.children ?? []).find((child) => isTag(child, "code"));
+  if (!code) return null;
+
   const spans: CodeSpan[] = [];
-  for (const child of code?.children ?? []) {
-    const text = textOf(child);
-    if (!text) continue;
-    spans.push({
-      text,
-      token: isTag(child, "span") ? (classes(child)[0] ?? null) : null,
-    });
-  }
+  const visit = (parent: Dom) => {
+    for (const child of parent.children ?? []) {
+      if (child.type === "text") {
+        if (child.data) spans.push({ text: child.data, token: null });
+      } else if (isTag(child, "span")) {
+        // A span of spans marks highlighted lines; its tokens are inside.
+        if ((child.children ?? []).some((inner) => isTag(inner))) visit(child);
+        else {
+          const text = textOf(child);
+          if (text) spans.push({ text, token: classes(child)[0] ?? null });
+        }
+      } else {
+        const text = textOf(child);
+        if (text) spans.push({ text, token: null });
+      }
+    }
+  };
+  visit(code);
   // The server ends every block with a newline nobody wants drawn.
   const last = spans[spans.length - 1];
   if (last) last.text = last.text.replace(/\n$/, "");
@@ -148,15 +257,94 @@ const parseImage = (node: Dom): BlockNode | null => {
   };
 };
 
-const parseListItem = (node: Dom): BlockNode[] => {
-  // An item holds either blocks, or bare inline content.
-  const children = node.children ?? [];
-  const hasBlock = children.some(
-    (child) => isTag(child) && BLOCK_TAGS.has(child.name ?? ""),
-  );
-  if (hasBlock) return parseBlocks(children);
-  const inlines = parseInlines(children);
-  return inlines.length ? [{ kind: "paragraph", children: inlines }] : [];
+const parseSpoiler = (node: Dom): BlockNode | null => {
+  const parts = (node.children ?? []).filter((child) => isTag(child));
+  const [header, content] = parts;
+  if (
+    parts.length !== 2 ||
+    !hasClass(header, "spoiler-header") ||
+    !hasClass(content, "spoiler-content")
+  ) {
+    return null;
+  }
+  return {
+    kind: "spoiler",
+    header: parseBlocks(header.children ?? []),
+    content: parseBlocks(content.children ?? []),
+  };
+};
+
+const ALIGNMENTS: Record<string, TextAlign> = {
+  "text-align: left;": "left",
+  "text-align: center;": "center",
+  "text-align: right;": "right",
+};
+
+const parseTable = (node: Dom): BlockNode => {
+  const rows: { header: boolean; cells: TableCell[] }[] = [];
+  const visit = (parent: Dom) => {
+    for (const child of parent.children ?? []) {
+      if (isTag(child, "tr")) {
+        const cells = (child.children ?? []).filter(
+          (cell) => isTag(cell, "th") || isTag(cell, "td"),
+        );
+        rows.push({
+          header: cells.some((cell) => cell.name === "th"),
+          cells: cells.map((cell) => ({
+            children: parseInlines(cell.children ?? []),
+            align: ALIGNMENTS[cell.attribs?.style ?? ""] ?? null,
+          })),
+        });
+      } else if (isTag(child)) visit(child);
+    }
+  };
+  visit(node);
+  return { kind: "table", rows };
+};
+
+/**
+ * A paragraph's children. Displayed formulas come inside a `<p>`, though
+ * each is a block of its own: the paragraph is split around them.
+ */
+const parseParagraph = (children: Dom[]): BlockNode[] => {
+  const isDisplayMath = (child: Dom) =>
+    isTag(child, "span") && hasClass(child, "katex-display");
+  if (!children.some(isDisplayMath)) {
+    return [{ kind: "paragraph", children: parseInlines(children) }];
+  }
+  const blocks: BlockNode[] = [];
+  let run: Dom[] = [];
+  const flush = () => {
+    // The line breaks and white space between formulas separate nothing
+    // that being blocks doesn't separate already.
+    const inlines = parseInlines(run);
+    const blank = (node: InlineNode | undefined) =>
+      node?.kind === "lineBreak" ||
+      (node?.kind === "text" && node.text.trim() === "");
+    while (inlines.length > 0 && blank(inlines[0])) inlines.shift();
+    while (inlines.length > 0 && blank(inlines[inlines.length - 1])) {
+      inlines.pop();
+    }
+    if (inlines.length > 0) {
+      blocks.push({ kind: "paragraph", children: inlines });
+    }
+    run = [];
+  };
+  for (const child of children) {
+    if (!isDisplayMath(child)) {
+      run.push(child);
+      continue;
+    }
+    flush();
+    const tex = texOf(child);
+    blocks.push(
+      tex !== null
+        ? { kind: "mathBlock", tex }
+        : { kind: "unimplementedBlock", text: textOf(child) },
+    );
+  }
+  flush();
+  return blocks;
 };
 
 const BLOCK_TAGS = new Set([
@@ -176,19 +364,15 @@ const BLOCK_TAGS = new Set([
   "table",
 ]);
 
+const isBlock = (node: Dom): boolean =>
+  isTag(node) && BLOCK_TAGS.has(node.name ?? "");
+
 const parseBlock = (node: Dom): BlockNode[] => {
-  if (node.type === "text") {
-    const text = (node.data ?? "").trim();
-    return text
-      ? [{ kind: "paragraph", children: [{ kind: "text", text }] }]
-      : [];
-  }
-  if (!isTag(node)) return [];
   const children = node.children ?? [];
 
   switch (node.name) {
     case "p":
-      return [{ kind: "paragraph", children: parseInlines(children) }];
+      return parseParagraph(children);
     case "h1":
     case "h2":
     case "h3":
@@ -211,7 +395,7 @@ const parseBlock = (node: Dom): BlockNode[] => {
           start: Number(node.attribs?.start ?? 1) || 1,
           items: children
             .filter((child) => isTag(child, "li"))
-            .map(parseListItem),
+            .map((item) => parseBlocks(item.children ?? [])),
         },
       ];
     case "blockquote":
@@ -219,38 +403,68 @@ const parseBlock = (node: Dom): BlockNode[] => {
     case "hr":
       return [{ kind: "rule" }];
     case "pre":
-      return [parseCodeBlock(node)];
-    case "div":
-      if (hasClass(node, "codehilite")) return [parseCodeBlock(node)];
-      if (hasClass(node, "message_inline_image")) {
-        const image = parseImage(node);
-        if (image) return [image];
+    case "div": {
+      let parsed: BlockNode | null = null;
+      if (node.name === "pre" || hasClass(node, "codehilite")) {
+        parsed = parseCodeBlock(node);
+      } else if (hasClass(node, "spoiler-block")) {
+        parsed = parseSpoiler(node);
+      } else if (
+        hasClass(node, "message_inline_image") &&
+        classes(node).length === 1
+      ) {
+        parsed = parseImage(node);
       }
+      if (parsed) return [parsed];
       break;
-    case "table": {
-      const rows: { header: boolean; cells: InlineNode[][] }[] = [];
-      const visit = (parent: Dom) => {
-        for (const child of parent.children ?? []) {
-          if (isTag(child, "tr")) {
-            const cells = (child.children ?? []).filter(
-              (cell) => isTag(cell, "th") || isTag(cell, "td"),
-            );
-            rows.push({
-              header: cells.some((cell) => cell.name === "th"),
-              cells: cells.map((cell) => parseInlines(cell.children ?? [])),
-            });
-          } else if (isTag(child)) visit(child);
-        }
-      };
-      visit(node);
-      return [{ kind: "table", rows }];
     }
+    case "table":
+      return [parseTable(node)];
   }
   const text = textOf(node).trim();
   return text ? [{ kind: "unimplementedBlock", text }] : [];
 };
 
-const parseBlocks = (nodes: Dom[]): BlockNode[] => nodes.flatMap(parseBlock);
+/**
+ * Block content. Inline content found where blocks are expected (the text of
+ * a list item, say) becomes a paragraph of its own; white space between
+ * blocks is dropped.
+ */
+const parseBlocks = (nodes: Dom[]): BlockNode[] => {
+  const blocks: BlockNode[] = [];
+  let run: Dom[] = [];
+  const flush = () => {
+    const first = run.findIndex((node) => textOf(node).trim() || isTag(node));
+    if (first !== -1) {
+      let last = run.length - 1;
+      while (!(textOf(run[last]).trim() || isTag(run[last]))) last--;
+      const inlines = parseInlines(run.slice(first, last + 1));
+      // Trim what the HTML's own line breaks left at the edges.
+      const head = inlines[0];
+      if (head?.kind === "text") head.text = head.text.replace(/^\s+/, "");
+      const tail = inlines[inlines.length - 1];
+      if (tail?.kind === "text") tail.text = tail.text.replace(/\s+$/, "");
+      const kept = inlines.filter(
+        (node) => node.kind !== "text" || node.text !== "",
+      );
+      if (kept.some((node) => node.kind !== "lineBreak")) {
+        blocks.push({ kind: "paragraph", children: kept });
+      }
+    }
+    run = [];
+  };
+  for (const node of nodes) {
+    if (node.type !== "text" && !isTag(node)) continue;
+    if (isBlock(node)) {
+      flush();
+      blocks.push(...parseBlock(node));
+    } else {
+      run.push(node);
+    }
+  }
+  flush();
+  return blocks;
+};
 
 /** A message's rendered HTML as a tree of content nodes. */
 export const parseContent = (html: string): BlockNode[] =>

@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
-import { memo } from "react";
-import { Linking, ScrollView, Text, View } from "react-native";
+import { ChevronDown, ChevronRight } from "lucide-react-native";
+import { memo, useState } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
 
 import {
   useContentTheme,
@@ -16,6 +17,13 @@ const EMOJI_IMAGE_SIZE = 20;
 export type ContentContext = {
   /** Makes a path from the server absolute. */
   resolveUrl: (url: string) => string;
+  /** Follows a link, as the server wrote it. */
+  openLink: (href: string) => void;
+  selfUserId: number;
+  /** A moment (ISO, UTC) in the reader's time zone and language. */
+  formatDateTime: (iso: string) => string;
+  /** What a spoiler without a header of its own is called. */
+  spoilerLabel: string;
   /** Headers that let the realm's own files through. */
   imageHeaders: Record<string, string>;
   realmUrl: string;
@@ -85,6 +93,19 @@ const Block = ({ node, theme, context }: BlockProps) => {
           ))}
         </View>
       );
+    case "spoiler":
+      return <Spoiler node={node} theme={theme} context={context} />;
+    case "mathBlock":
+      // Until formulas are drawn: their source, as code.
+      return (
+        <ScrollView
+          horizontal
+          style={theme.codeBlock}
+          showsHorizontalScrollIndicator={false}
+        >
+          <Text style={theme.codeText}>{node.tex}</Text>
+        </ScrollView>
+      );
     case "codeBlock":
       return (
         <ScrollView
@@ -131,37 +152,60 @@ const Block = ({ node, theme, context }: BlockProps) => {
     }
     case "rule":
       return <View style={theme.rule} />;
-    case "table":
+    case "table": {
+      // Laid out by column, so that each column is as wide as its widest
+      // cell. Rows line up because a cell is one line: the table scrolls
+      // sideways instead of wrapping.
+      const columnCount = Math.max(
+        0,
+        ...node.rows.map((row) => row.cells.length),
+      );
       return (
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View
             style={{
+              flexDirection: "row",
               borderWidth: 1,
               borderColor: theme.tableBorder,
               borderRadius: 6,
             }}
           >
-            {node.rows.map((row, rowIndex) => (
-              <View
-                key={rowIndex}
-                style={{
-                  flexDirection: "row",
-                  borderTopWidth: rowIndex === 0 ? 0 : 1,
-                  borderColor: theme.tableBorder,
-                }}
-              >
-                {row.cells.map((cell, cellIndex) => (
-                  <View key={cellIndex} style={theme.tableCell}>
-                    <Text style={[theme.text, row.header && theme.strong]}>
-                      {renderInlines(cell, theme, context)}
-                    </Text>
-                  </View>
-                ))}
+            {Array.from({ length: columnCount }, (_, column) => (
+              <View key={column}>
+                {node.rows.map((row, rowIndex) => {
+                  const cell = row.cells[column];
+                  return (
+                    <View
+                      key={rowIndex}
+                      style={[
+                        theme.tableCell,
+                        {
+                          borderTopWidth: rowIndex === 0 ? 0 : 1,
+                          borderColor: theme.tableBorder,
+                        },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          theme.text,
+                          row.header && theme.strong,
+                          cell?.align && { textAlign: cell.align },
+                        ]}
+                      >
+                        {cell
+                          ? renderInlines(cell.children, theme, context)
+                          : null}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
             ))}
           </View>
         </ScrollView>
       );
+    }
     case "unimplementedBlock":
       return <Text style={theme.muted}>{node.text}</Text>;
   }
@@ -214,15 +258,35 @@ const renderInline = (
         <Text
           key={key}
           style={theme.link}
-          onPress={() => Linking.openURL(context.resolveUrl(node.href))}
+          onPress={() => context.openLink(node.href)}
         >
           {renderInlines(node.children, theme, context)}
         </Text>
       );
-    case "mention":
+    case "mention": {
+      const reachesReader =
+        node.target.kind === "wildcard" ||
+        (node.target.kind === "user" &&
+          node.target.userId === context.selfUserId);
       return (
-        <Text key={key} style={theme.mention}>
+        <Text
+          key={key}
+          style={reachesReader ? theme.mentionSelf : theme.mention}
+        >
           {node.text}
+        </Text>
+      );
+    }
+    case "globalTime":
+      return (
+        <Text key={key} style={theme.time}>
+          {context.formatDateTime(node.datetime)}
+        </Text>
+      );
+    case "mathInline":
+      return (
+        <Text key={key} style={theme.inlineCode}>
+          {node.tex}
         </Text>
       );
     case "unicodeEmoji":
@@ -241,4 +305,57 @@ const renderInline = (
     case "unimplementedInline":
       return node.text;
   }
+};
+
+/**
+ * Hidden content under a header; a tap on the header shows or hides it.
+ * Closed whenever its message comes on screen anew.
+ */
+const Spoiler = ({
+  node,
+  theme,
+  context,
+}: {
+  node: Extract<BlockNode, { kind: "spoiler" }>;
+  theme: ContentTheme;
+  context: ContentContext;
+}) => {
+  const [open, setOpen] = useState(false);
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <View
+      style={{
+        borderLeftWidth: 3,
+        borderLeftColor: theme.spoilerBorder,
+        paddingLeft: 10,
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((value) => !value)}
+        style={theme.spoilerHeader}
+      >
+        <View style={{ flex: 1, gap: theme.paragraphGap }}>
+          {node.header.length === 0 ? (
+            <Text style={[theme.text, theme.strong]}>
+              {context.spoilerLabel}
+            </Text>
+          ) : (
+            node.header.map((child, index) => (
+              <Block key={index} node={child} theme={theme} context={context} />
+            ))
+          )}
+        </View>
+        <Chevron size={18} color={theme.icon} />
+      </Pressable>
+      {open ? (
+        <View style={{ gap: theme.paragraphGap, paddingBottom: 6 }}>
+          {node.content.map((child, index) => (
+            <Block key={index} node={child} theme={theme} context={context} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
 };
