@@ -20,7 +20,8 @@ export const MenuButton = () => {
       accessibilityLabel={m.menu.title}
       hitSlop={8}
       onPress={() => router.push(`/account/${store.accountId}/menu`)}
-      // Android lays the title right against the leading item; iOS spaces it.
+      // Android lays the title right against the leading item. iOS spaces it,
+      // and puts the item on a round of glass that room here would stretch.
       className="active:opacity-70"
       style={Platform.OS === "android" ? { paddingRight: 12 } : undefined}
     >
