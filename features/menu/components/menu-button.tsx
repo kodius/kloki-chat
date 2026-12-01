@@ -19,11 +19,12 @@ export const MenuButton = () => {
       accessibilityRole="button"
       accessibilityLabel={m.menu.title}
       hitSlop={8}
-      // Android's header puts the title right against it.
-      style={Platform.OS === "android" ? { marginRight: 12 } : undefined}
       onPress={() => router.push(`/account/${store.accountId}/menu`)}
+      // Android lays the title right against the leading item; iOS spaces it.
+      className="active:opacity-70"
+      style={Platform.OS === "android" ? { paddingRight: 12 } : undefined}
     >
-      <UserAvatar userId={store.selfUserId} size={34} />
+      <UserAvatar userId={store.selfUserId} size={36} />
     </Pressable>
   );
 };

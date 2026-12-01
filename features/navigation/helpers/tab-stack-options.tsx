@@ -32,6 +32,11 @@ export const tabStackOptions = (colors: {
     color: colors.foreground,
   },
   headerLeft: () => <MenuButton />,
+  // iOS 26 puts a header item on glass of its own, which draws a ring round
+  // the picture: a picture is its own shape, so it goes without.
+  unstable_headerLeftItems: () => [
+    { type: "custom", element: <MenuButton />, hidesSharedBackground: true },
+  ],
   headerTintColor: colors.foreground,
   contentStyle: { backgroundColor: colors.background },
 });
