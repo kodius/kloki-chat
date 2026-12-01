@@ -12,6 +12,8 @@ import { globalStore } from "@/features/accounts/store/global-store";
 import { initHoneybadger } from "@/features/error-reporting/helpers/honeybadger";
 import { usePush } from "@/features/push/hooks/use-push";
 import { useIncomingShare } from "@/features/share/hooks/use-incoming-share";
+import { AnimatedSplash } from "@/features/splash/components/animated-splash";
+import { SPLASH_COLORS } from "@/features/splash/helpers/splash-geometry";
 import { settingsStore } from "@/features/settings/store/settings-store";
 import { cleanUpAfterFlutter } from "@/features/upgrade/helpers/flutter-upgrade";
 import { useThemeColor } from "@/hooks/use-theme-color";
@@ -33,6 +35,7 @@ SplashScreen.setOptions({ fade: true, duration: 250 });
 
 export default function RootLayout() {
   const [initialLocale, setInitialLocale] = useState<Lang | null>(null);
+  const scheme = useColorScheme();
 
   useEffect(() => {
     // The first screen depends on all three: which language, whether anyone
@@ -53,21 +56,34 @@ export default function RootLayout() {
     return () => subscription.remove();
   }, []);
 
-  useEffect(() => {
-    if (initialLocale) SplashScreen.hideAsync();
-  }, [initialLocale]);
-
-  if (!initialLocale) return null;
+  // The animated splash lets the native one go, and outlives the loading:
+  // the screens mount under it and draw before it opens onto them.
+  const [splashGone, setSplashGone] = useState(false);
+  const splashColors = SPLASH_COLORS[scheme === "dark" ? "dark" : "light"];
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <KeyboardProvider>
-          <I18nProvider initialLocale={initialLocale}>
-            <RootLayoutNav />
-          </I18nProvider>
-        </KeyboardProvider>
-      </SafeAreaProvider>
+    <GestureHandlerRootView
+      style={{
+        flex: 1,
+        backgroundColor: splashGone ? undefined : splashColors.background,
+      }}
+    >
+      {initialLocale ? (
+        <SafeAreaProvider>
+          <KeyboardProvider>
+            <I18nProvider initialLocale={initialLocale}>
+              <RootLayoutNav />
+            </I18nProvider>
+          </KeyboardProvider>
+        </SafeAreaProvider>
+      ) : null}
+      {splashGone ? null : (
+        <AnimatedSplash
+          ready={initialLocale !== null}
+          colors={splashColors}
+          onFinish={() => setSplashGone(true)}
+        />
+      )}
     </GestureHandlerRootView>
   );
 }

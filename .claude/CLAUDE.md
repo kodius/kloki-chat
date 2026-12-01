@@ -123,6 +123,9 @@ iOS is the reference for how it should feel; Android gets its own native equival
 - **The upgrade from the Flutter app** (`features/upgrade/`): at launch its database is deleted
   (it holds API keys), and the sign-in screen says why the person was signed out.
   To go a few releases after the cutover, with `docs/parity.md`.
+- **The launch** (`features/splash/`): `AnimatedSplash`, Kloki GO's, takes over from the native
+  splash with the same picture, draws the checkmark in the logo's "o", then opens that "o"
+  into a hole the app comes through. Its logo width and backgrounds repeat `app.json`'s.
 - **Sharing into the app** (`features/share/`): `expo-share-intent`, on iOS through a share extension
   (target `KlokiChatShare`) that opens the app with a URL `app/+native-intent.ts` sends home.
 - **Empty lists** show `EmptyState` (`components/ui/`), the Kloki web app's
