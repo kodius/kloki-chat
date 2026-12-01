@@ -292,6 +292,7 @@ export const hr: Messages = {
     loadFailed: "Poruke se nisu mogle učitati.",
     empty: "Još nema poruka",
     emptyDescription: "Pozdravi!",
+    scrollToBottom: "Idi na najnovije poruke",
     composePlaceholder: "Poruka za {name}",
     composePlaceholderSelf: "Zapiši si bilješku",
     send: "Pošalji",

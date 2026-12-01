@@ -3,6 +3,7 @@ import { Stack, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, FlatList, Pressable, View } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
@@ -63,9 +64,14 @@ export const EmojiPickerScreen = (props: { messageId: number }) => {
         numColumns={COLUMNS}
         keyExtractor={(candidate) => `${candidate.kind}:${candidate.code}`}
         contentInsetAdjustmentBehavior="automatic"
+        {...FULL_SCREEN_SCROLL}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 24 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingHorizontal: 8,
+          paddingBottom: 24,
+        }}
         ListEmptyComponent={
           <EmptyState
             size="default"

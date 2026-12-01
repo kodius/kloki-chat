@@ -7,6 +7,7 @@ import {
 } from "lucide-react-native";
 import { Alert, Pressable, ScrollView, View } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import { useGlobalStore } from "@/features/accounts/hooks/use-global-store";
@@ -46,6 +47,7 @@ export const MenuScreen = () => {
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
+      {...FULL_SCREEN_SCROLL}
       contentContainerStyle={{ paddingBottom: 32 }}
     >
       <Pressable

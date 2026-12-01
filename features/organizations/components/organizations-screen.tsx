@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Button } from "@/components/ui/button";
 import { _Text } from "@/components/ui/text";
 import { useGlobalStore } from "@/features/accounts/hooks/use-global-store";
@@ -118,6 +119,7 @@ export const OrganizationsScreen = (props: {
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
+      {...FULL_SCREEN_SCROLL}
       contentContainerStyle={{ paddingBottom: 32 }}
     >
       <Stack.Screen options={{ title: m.organizations.title }} />

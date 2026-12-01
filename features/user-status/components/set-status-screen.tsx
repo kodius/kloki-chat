@@ -2,6 +2,7 @@ import { Stack, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, TextInput, View } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Button } from "@/components/ui/button";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
@@ -78,7 +79,13 @@ export const SetStatusScreen = () => {
     <ScrollView
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }}
+      {...FULL_SCREEN_SCROLL}
+      contentContainerStyle={{
+        flexGrow: 1,
+        padding: 16,
+        gap: 16,
+        paddingBottom: 40,
+      }}
     >
       <Stack.Screen options={{ title: m.status.title }} />
 

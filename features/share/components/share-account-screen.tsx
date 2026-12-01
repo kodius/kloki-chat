@@ -1,6 +1,7 @@
 import { Redirect, Stack, useRouter } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Text } from "@/components/ui/text";
 import { useGlobalStore } from "@/features/accounts/hooks/use-global-store";
 import { pendingShare } from "@/features/share/store/pending-share";
@@ -24,7 +25,10 @@ export const ShareAccountScreen = () => {
   }
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic">
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      {...FULL_SCREEN_SCROLL}
+    >
       <Stack.Screen options={{ title: m.share.pickAccount }} />
       <View className="mx-screen mt-4 overflow-hidden rounded-xl bg-card">
         {store.accounts.map((account) => (

@@ -2,6 +2,7 @@ import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, TextInput, View } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Button } from "@/components/ui/button";
 import { _Text } from "@/components/ui/text";
 import { globalStore } from "@/features/accounts/store/global-store";
@@ -83,6 +84,7 @@ export const GuestSignInScreen = () => {
     <ScrollView
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="automatic"
+      {...FULL_SCREEN_SCROLL}
       contentContainerStyle={{ padding: 16, gap: 12 }}
     >
       <Stack.Screen options={{ title: m.guest.title }} />

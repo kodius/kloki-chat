@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import { FlatList, View } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Text } from "@/components/ui/text";
 import { useMessages } from "@/lib/i18n/use-messages";
 
@@ -19,6 +20,7 @@ export const LicensesScreen = () => {
         data={LICENSES}
         keyExtractor={(entry) => entry.name}
         contentInsetAdjustmentBehavior="automatic"
+        {...FULL_SCREEN_SCROLL}
         contentContainerStyle={{ paddingBottom: 32 }}
         renderItem={({ item }) => (
           <View className="flex-row items-center gap-3 px-screen py-2">

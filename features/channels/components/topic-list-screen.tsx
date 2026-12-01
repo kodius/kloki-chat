@@ -3,6 +3,7 @@ import { AtSign, Check, MessagesSquare } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
@@ -64,6 +65,7 @@ export const TopicListScreen = (props: { channelId: number }) => {
           data={topics}
           keyExtractor={(topic) => topic.name.toLowerCase()}
           contentInsetAdjustmentBehavior="automatic"
+          {...FULL_SCREEN_SCROLL}
           contentContainerStyle={{ paddingVertical: 8 }}
           renderItem={({ item }) => (
             <TopicRow

@@ -68,7 +68,6 @@ All done. Not seen: the typing indicator between two people
 Differences from the Flutter app:
 
 - [ ] **Recipient and date headers don't stick** to the top while scrolling.
-- [ ] **No button to jump to the newest message** after scrolling up.
 - [ ] **Muted users**: their messages show like anyone's. The Flutter app hides them.
 - [ ] A message moved *into* an open list shows the next time the list opens.
 - [ ] A stalled connection is noticed by the poll's timeout,

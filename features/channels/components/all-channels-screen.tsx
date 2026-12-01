@@ -2,6 +2,7 @@ import { Stack, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, Switch, View } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Hash } from "lucide-react-native";
 import { _Text } from "@/components/ui/text";
@@ -37,6 +38,7 @@ export const AllChannelsScreen = () => {
         data={channels}
         keyExtractor={(channel) => String(channel.stream_id)}
         contentInsetAdjustmentBehavior="automatic"
+        {...FULL_SCREEN_SCROLL}
         contentContainerStyle={{ paddingVertical: 8 }}
         renderItem={({ item }) => (
           <ChannelRow

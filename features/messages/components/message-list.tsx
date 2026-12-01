@@ -1,19 +1,29 @@
-import { MessagesSquare } from "lucide-react-native";
+import { ArrowDown, MessagesSquare } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import {
   LegendList,
   type LegendListRef,
   type ViewToken,
 } from "@legendapp/list/react-native";
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import { ActivityIndicator, Platform, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
 import Animated, {
+  FadeIn,
+  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
 
 import { EmptyState } from "@/components/ui/empty-state";
+import { GlassSurface } from "@/features/compose/components/glass-surface";
 import type { PerAccountStore } from "@/features/account-store/store/per-account-store";
 import {
   ContentThemeContext,
@@ -53,6 +63,9 @@ type Props = {
   bottomInset?: number;
   onLongPressMessage?: (message: Message) => void;
 };
+
+/** Further than this from the end, the way back down is offered. */
+const FAR_FROM_END = 400;
 
 /** A message counts as seen once at least half of it is on screen. */
 const VIEWABILITY = { itemVisiblePercentThreshold: 50, minimumViewTime: 100 };
@@ -250,12 +263,25 @@ export const MessageList = ({
   }, [reveal]);
   const fade = useAnimatedStyle(() => ({ opacity: shown.value }));
 
+  // Scrolled well up from the end: a button offers the way back down.
+  const [farFromEnd, setFarFromEnd] = useState(false);
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const toEnd =
+      contentSize.height - contentOffset.y - layoutMeasurement.height;
+    const far = toEnd > FAR_FROM_END;
+    if (far !== farFromEnd) setFarFromEnd(far);
+  };
+  const foreground = useThemeColor("--foreground");
+
   return (
     <ContentThemeContext.Provider value={theme}>
       <Animated.View style={[{ flex: 1 }, fade]}>
         <LegendList
           ref={listRef}
           onLoad={reveal}
+          onScroll={handleScroll}
+          scrollEventThrottle={64}
           data={items}
           renderItem={renderItem}
           keyExtractor={(item) => item.key}
@@ -303,6 +329,37 @@ export const MessageList = ({
           }
         />
       </Animated.View>
+      {farFromEnd ? (
+        <Animated.View
+          entering={FadeIn.duration(150)}
+          exiting={FadeOut.duration(150)}
+          className="absolute right-4"
+          style={{ bottom: bottomInset + 12 }}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={m.conversation.scrollToBottom}
+            hitSlop={8}
+            // Newer messages than the loaded ones are fetched as the end
+            // comes near, so this gets there in a few steps at worst.
+            onPress={() =>
+              void listRef.current?.scrollToEnd({ animated: true })
+            }
+          >
+            <GlassSurface
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ArrowDown size={22} color={foreground} />
+            </GlassSurface>
+          </Pressable>
+        </Animated.View>
+      ) : null}
     </ContentThemeContext.Provider>
   );
 };

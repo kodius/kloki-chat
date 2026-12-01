@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, View } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Button } from "@/components/ui/button";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
@@ -75,6 +76,7 @@ export const ReadReceiptsScreen = (props: { messageId: number }) => {
           data={names}
           keyExtractor={(entry) => String(entry.userId)}
           contentInsetAdjustmentBehavior="automatic"
+          {...FULL_SCREEN_SCROLL}
           contentContainerStyle={{ paddingBottom: 24 }}
           ListHeaderComponent={
             <_Text variant="caption" className="px-screen py-3">

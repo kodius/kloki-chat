@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, View } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import { getFcmToken } from "@/features/push/helpers/fcm";
@@ -66,6 +67,7 @@ export const SettingsScreen = () => {
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
+      {...FULL_SCREEN_SCROLL}
       contentContainerStyle={{ paddingBottom: 32 }}
     >
       <Stack.Screen options={{ title: m.settings.title }} />

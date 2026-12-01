@@ -290,6 +290,7 @@ export const en = {
     loadFailed: "Couldn't load the messages.",
     empty: "No messages yet",
     emptyDescription: "Say hello!",
+    scrollToBottom: "Go to the newest messages",
     composePlaceholder: "Message {name}",
     composePlaceholderSelf: "Write yourself a note",
     send: "Send",

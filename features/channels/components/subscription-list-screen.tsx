@@ -3,6 +3,7 @@ import { Hash, ListPlus } from "lucide-react-native";
 import { useMemo } from "react";
 import { Pressable, SectionList } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
@@ -53,6 +54,7 @@ export const SubscriptionListScreen = () => {
         sections={sections}
         keyExtractor={(item) => String(item.stream_id)}
         contentInsetAdjustmentBehavior="automatic"
+        {...FULL_SCREEN_SCROLL}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={{ paddingBottom: 24 }}
         renderSectionHeader={({ section }) =>

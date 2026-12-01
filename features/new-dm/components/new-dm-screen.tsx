@@ -3,6 +3,7 @@ import { Check } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
@@ -96,6 +97,7 @@ export const NewDmScreen = () => {
         data={users}
         keyExtractor={(user) => String(user.userId)}
         contentInsetAdjustmentBehavior="automatic"
+        {...FULL_SCREEN_SCROLL}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 24 }}
         ListEmptyComponent={

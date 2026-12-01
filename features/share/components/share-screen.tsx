@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Button } from "@/components/ui/button";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
@@ -138,6 +139,7 @@ export const ShareScreen = () => {
     <ScrollView
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="automatic"
+      {...FULL_SCREEN_SCROLL}
       contentContainerStyle={{ paddingBottom: 40 }}
     >
       <Stack.Screen

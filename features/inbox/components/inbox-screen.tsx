@@ -3,6 +3,7 @@ import { AtSign, ChevronDown, ChevronRight, Users } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 
+import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
@@ -98,6 +99,7 @@ export const InboxScreen = () => {
       data={rows}
       keyExtractor={(row) => row.key}
       contentInsetAdjustmentBehavior="automatic"
+      {...FULL_SCREEN_SCROLL}
       contentContainerStyle={{ paddingBottom: 24 }}
       ListEmptyComponent={
         <EmptyState
