@@ -333,8 +333,7 @@ export const MessageList = ({
         <Animated.View
           entering={FadeIn.duration(150)}
           exiting={FadeOut.duration(150)}
-          className="absolute right-4"
-          style={{ bottom: bottomInset + 12 }}
+          style={{ position: "absolute", right: 16, bottom: bottomInset + 12 }}
         >
           <Pressable
             accessibilityRole="button"
