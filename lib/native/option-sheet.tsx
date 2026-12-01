@@ -14,10 +14,13 @@ export const OptionSheet = () => {
   const store = useWatch(optionSheetStore);
   const insets = useSafeAreaInsets();
   const { request } = store;
+  // Not kept mounted while hidden: an idle modal beside the navigator made
+  // React report a state update before mount on some cold starts.
+  if (!request) return null;
 
   return (
     <Modal
-      visible={request !== null}
+      visible
       transparent
       statusBarTranslucent
       navigationBarTranslucent
@@ -39,16 +42,16 @@ export const OptionSheet = () => {
         >
           <View className="gap-1 px-6 pb-3">
             <_Text variant="body" className="font-semibold" numberOfLines={2}>
-              {request?.title}
+              {request.title}
             </_Text>
-            {request?.message ? (
+            {request.message ? (
               <_Text variant="caption" className="text-muted-foreground">
                 {request.message}
               </_Text>
             ) : null}
           </View>
           <ScrollView>
-            {request?.options.map((option, index) => (
+            {request.options.map((option, index) => (
               <Pressable
                 key={index}
                 accessibilityRole="button"

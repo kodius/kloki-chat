@@ -23,9 +23,9 @@ These hold for every row below and are the first things to do before a release:
   1 Dec 2026), in a development build, light and dark: the tabs, a DM, a channel and a topic,
   sending, the keyboard and the growing field, a message's actions, the emoji picker, the lightbox,
   formulas, the topic list and a topic's actions, all channels, new message, the profile, settings,
-  mentions, organizations, the photo picker, and text shared in from outside and sent.
-  Still owed on a phone: a release build, the scroll measurement of Phase 3b,
-  the camera, uploading a picture, and a video.
+  mentions, organizations, a picture and a video uploaded from the library, a photo taken
+  with the camera, a video played, Croatian, and text shared in from outside and sent.
+  Still owed on a phone: a release build and the scroll measurement of Phase 3b.
 - [ ] **Push notifications**, start to finish. Only production organizations send any,
   and simulators receive none. To check on two phones: delivery, the Android grouping,
   the tap opening the conversation, removal when read, the token going away on sign-out.

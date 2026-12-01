@@ -1,11 +1,33 @@
 import { Image } from "expo-image";
 import { Play } from "lucide-react-native";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { createContext, use } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  View,
+  type PressableProps,
+} from "react-native";
 
 import type { ContentTheme } from "@/features/content/components/content-theme";
 import { fitInBox } from "@/features/content/helpers/media-size";
 import type { BlockNode, ContentImage } from "@/features/content/model/nodes";
 import type { LightboxParams } from "@/features/lightbox/helpers/lightbox-params";
+
+/**
+ * What a press and hold on media does: it belongs to whatever holds the media
+ * (a message, with its actions), which a pressable of its own would keep from it.
+ */
+export const MediaLongPress = createContext<(() => void) | undefined>(
+  undefined,
+);
+
+const MediaPressable = (props: PressableProps) => {
+  const onLongPress = use(MediaLongPress);
+  return (
+    <Pressable delayLongPress={350} onLongPress={onLongPress} {...props} />
+  );
+};
 
 /** What media needs of its surroundings. */
 export type MediaContext = {
@@ -56,7 +78,7 @@ const Picture = ({
   image: ContentImage;
   size: { width: number; height: number };
 }) => (
-  <Pressable
+  <MediaPressable
     accessibilityRole="imagebutton"
     disabled={image.loading && !image.originalSrc}
     onPress={() => openImage(image, context)}
@@ -83,7 +105,7 @@ const Picture = ({
       // when it has.
       <ActivityIndicator color={theme.icon} />
     )}
-  </Pressable>
+  </MediaPressable>
 );
 
 /** Previews of uploaded or linked images: one large, or several as tiles. */
@@ -155,7 +177,7 @@ export const VideoPreview = ({
   node,
   context,
 }: Shared & { node: Extract<BlockNode, { kind: "video" }> }) => (
-  <Pressable
+  <MediaPressable
     accessibilityRole="button"
     accessibilityLabel={node.title ?? undefined}
     onPress={() =>
@@ -172,7 +194,7 @@ export const VideoPreview = ({
     ]}
   >
     <PlayBadge />
-  </Pressable>
+  </MediaPressable>
 );
 
 /** A video on another site: its picture, leading there. */
@@ -181,7 +203,7 @@ export const EmbedVideo = ({
   theme,
   context,
 }: Shared & { node: Extract<BlockNode, { kind: "embedVideo" }> }) => (
-  <Pressable
+  <MediaPressable
     accessibilityRole="link"
     onPress={() => context.openLink(node.href)}
     style={[
@@ -201,7 +223,7 @@ export const EmbedVideo = ({
       style={VIDEO_SIZE}
     />
     <PlayBadge />
-  </Pressable>
+  </MediaPressable>
 );
 
 /** A linked page's picture, title and description, leading to the page. */
@@ -210,7 +232,7 @@ export const WebsitePreview = ({
   theme,
   context,
 }: Shared & { node: Extract<BlockNode, { kind: "websitePreview" }> }) => (
-  <Pressable
+  <MediaPressable
     accessibilityRole="link"
     onPress={() => context.openLink(node.href)}
     style={{
@@ -243,5 +265,5 @@ export const WebsitePreview = ({
         </Text>
       ) : null}
     </View>
-  </Pressable>
+  </MediaPressable>
 );

@@ -10,6 +10,7 @@ import {
   MessageContent,
   type ContentContext,
 } from "@/features/content/components/message-content";
+import { MediaLongPress } from "@/features/content/components/media";
 import { parsedContent } from "@/features/content/model/content-cache";
 import type { ListItem } from "@/features/messages/helpers/list-items";
 import { PollView } from "@/features/polls/components/poll-view";
@@ -150,12 +151,14 @@ export const MessageRow = memo(function MessageRow(props: Props) {
   if (item.kind === "message" && props.onLongPress) {
     const { message } = item;
     return (
-      <Pressable
-        delayLongPress={350}
-        onLongPress={() => props.onLongPress?.(message)}
-      >
-        {body}
-      </Pressable>
+      <MediaLongPress value={() => props.onLongPress?.(message)}>
+        <Pressable
+          delayLongPress={350}
+          onLongPress={() => props.onLongPress?.(message)}
+        >
+          {body}
+        </Pressable>
+      </MediaLongPress>
     );
   }
   return body;
