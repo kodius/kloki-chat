@@ -7,6 +7,11 @@ import {
 } from "@legendapp/list/react-native";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import type { PerAccountStore } from "@/features/account-store/store/per-account-store";
@@ -231,56 +236,73 @@ export const MessageList = ({
     [handleRetry, contentContext, onLongPressMessage],
   );
 
+  // The list takes a few passes to place itself at its end (render, measure,
+  // scroll), and pictures find their sizes on the way: shown at once, that is
+  // a list seen jumping into place. It stays unseen until it says it is
+  // placed, or for a moment at most, and then fades in.
+  const shown = useSharedValue(0);
+  const reveal = useCallback(() => {
+    shown.value = withTiming(1, { duration: 160 });
+  }, [shown]);
+  useEffect(() => {
+    const timer = setTimeout(reveal, 700);
+    return () => clearTimeout(timer);
+  }, [reveal]);
+  const fade = useAnimatedStyle(() => ({ opacity: shown.value }));
+
   return (
     <ContentThemeContext.Provider value={theme}>
-      <LegendList
-        ref={listRef}
-        data={items}
-        renderItem={renderItem}
-        keyExtractor={(item) => item.key}
-        getItemType={(item) => item.kind}
-        recycleItems
-        estimatedItemSize={90}
-        initialScrollIndex={initialIndex.current ?? undefined}
-        initialScrollAtEnd={initialIndex.current === null}
-        maintainVisibleContentPosition
-        maintainScrollAtEnd
-        maintainScrollAtEndThreshold={0.2}
-        alignItemsAtEnd
-        onStartReached={() => void view.fetchOlder()}
-        onStartReachedThreshold={1.5}
-        onEndReached={() => void view.fetchNewer()}
-        onEndReachedThreshold={1.5}
-        onViewableItemsChanged={handleViewable}
-        viewabilityConfig={VIEWABILITY}
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          paddingTop: 12,
-          paddingBottom: 12 + bottomInset,
-        }}
-        // A fixed height, spinner or not: a header that came and went would
-        // push the messages down and back up around every fetch.
-        ListHeaderComponent={
-          <View style={{ height: 44, justifyContent: "center" }}>
-            {view.status === "fetchingOlder" ? (
-              <ActivityIndicator color={spinner} />
-            ) : null}
-          </View>
-        }
-        ListFooterComponent={
-          view.haveNewest ? <MarkAsReadButton narrow={view.narrow} /> : null
-        }
-        ListEmptyComponent={
-          <EmptyState
-            size="default"
-            icon={MessagesSquare}
-            motif="generic"
-            title={m.conversation.empty}
-            description={m.conversation.emptyDescription}
-          />
-        }
-      />
+      <Animated.View style={[{ flex: 1 }, fade]}>
+        <LegendList
+          ref={listRef}
+          onLoad={reveal}
+          data={items}
+          renderItem={renderItem}
+          keyExtractor={(item) => item.key}
+          getItemType={(item) => item.kind}
+          recycleItems
+          estimatedItemSize={90}
+          initialScrollIndex={initialIndex.current ?? undefined}
+          initialScrollAtEnd={initialIndex.current === null}
+          maintainVisibleContentPosition
+          maintainScrollAtEnd
+          maintainScrollAtEndThreshold={0.2}
+          alignItemsAtEnd
+          onStartReached={() => void view.fetchOlder()}
+          onStartReachedThreshold={1.5}
+          onEndReached={() => void view.fetchNewer()}
+          onEndReachedThreshold={1.5}
+          onViewableItemsChanged={handleViewable}
+          viewabilityConfig={VIEWABILITY}
+          keyboardDismissMode="interactive"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            paddingTop: 12,
+            paddingBottom: 12 + bottomInset,
+          }}
+          // A fixed height, spinner or not: a header that came and went would
+          // push the messages down and back up around every fetch.
+          ListHeaderComponent={
+            <View style={{ height: 44, justifyContent: "center" }}>
+              {view.status === "fetchingOlder" ? (
+                <ActivityIndicator color={spinner} />
+              ) : null}
+            </View>
+          }
+          ListFooterComponent={
+            view.haveNewest ? <MarkAsReadButton narrow={view.narrow} /> : null
+          }
+          ListEmptyComponent={
+            <EmptyState
+              size="default"
+              icon={MessagesSquare}
+              motif="generic"
+              title={m.conversation.empty}
+              description={m.conversation.emptyDescription}
+            />
+          }
+        />
+      </Animated.View>
     </ContentThemeContext.Provider>
   );
 };

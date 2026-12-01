@@ -1,20 +1,24 @@
 import { Stack } from "expo-router";
 
+import { tabStackOptions } from "@/features/navigation/helpers/tab-stack-options";
 import { useThemeColor } from "@/hooks/use-theme-color";
-import { FONT_FAMILY } from "@/lib/fonts";
 
-/** A message list opens at its end, so the title is small from the start. */
+/**
+ * The other tabs' header (the picture, the title in their weight), but small
+ * and solid from the start: a message list opens at its end, where a large
+ * title would already have collapsed, and the messages would show through a
+ * clear bar.
+ */
 export default function FeedStackLayout() {
   const background = useThemeColor("--background");
   const foreground = useThemeColor("--foreground");
   return (
     <Stack
       screenOptions={{
-        headerShadowVisible: false,
+        ...tabStackOptions({ background, foreground }),
+        headerLargeTitle: false,
+        headerTransparent: false,
         headerStyle: { backgroundColor: background },
-        headerTitleStyle: { fontFamily: FONT_FAMILY },
-        headerTintColor: foreground,
-        contentStyle: { backgroundColor: background },
       }}
     />
   );
