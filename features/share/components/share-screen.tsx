@@ -1,7 +1,14 @@
 import { Redirect, Stack, useRouter } from "expo-router";
 import { File, Users } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, TextInput, View } from "react-native";
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  TextInput,
+  View,
+} from "react-native";
 
 import { _Button } from "@/components/ui/button";
 import { _Text } from "@/components/ui/text";
@@ -138,7 +145,15 @@ export const ShareScreen = () => {
           title: m.share.title,
           headerBackVisible: false,
           headerLeft: () => (
-            <Pressable accessibilityRole="button" hitSlop={12} onPress={cancel}>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={12}
+              onPress={cancel}
+              // Android's header puts the title right against it.
+              style={
+                Platform.OS === "android" ? { marginRight: 16 } : undefined
+              }
+            >
               <_Text variant="body" className="text-primary">
                 {m.channels.cancel}
               </_Text>

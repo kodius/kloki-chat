@@ -1,8 +1,10 @@
-import { ActionSheetIOS, Alert, Platform } from "react-native";
+import { ActionSheetIOS, Platform } from "react-native";
+
+import { optionSheetStore } from "./option-sheet-store.ts";
 
 /**
  * Asks the user to pick one of a few options, the platform's way: an action
- * sheet on iOS, a dialog on Android (which shows at most three choices).
+ * sheet on iOS, a list from the bottom of the screen on Android (`OptionSheet`).
  */
 export const chooseOption = <T>(args: {
   title: string;
@@ -29,13 +31,12 @@ export const chooseOption = <T>(args: {
     );
     return;
   }
-  Alert.alert(
-    args.title,
-    args.message,
-    args.options.map((option) => ({
-      text: option.label,
+  optionSheetStore.show({
+    title: args.title,
+    message: args.message,
+    options: args.options.map((option) => ({
+      label: option.label,
       onPress: () => args.onChoose(option.value),
     })),
-    { cancelable: true },
-  );
+  });
 };

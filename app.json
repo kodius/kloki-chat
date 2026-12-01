@@ -293,6 +293,10 @@
       "@react-native-firebase/app",
       "./plugins/with-notifee-maven",
       [
+        "./plugins/with-android-accent",
+        { "light": "#493DCC", "dark": "#706ED8" }
+      ],
+      [
         "./plugins/with-share-extension-name",
         { "folder": "KlokiChatShare", "name": "Kloki Chat" }
       ],

@@ -18,7 +18,10 @@ import { usePerAccountStore } from "@/features/account-store/hooks/use-per-accou
 import { topicResults } from "@/features/autocomplete/model/channel-results";
 import { applyCompletion } from "@/features/autocomplete/model/intent";
 import { topicDisplayName } from "@/features/channels/helpers/topic-display";
-import { GlassSurface } from "@/features/compose/components/glass-surface";
+import {
+  GlassSurface,
+  HAS_GLASS,
+} from "@/features/compose/components/glass-surface";
 import { SuggestionList } from "@/features/compose/components/suggestion-list";
 import {
   uploadFile,
@@ -413,7 +416,8 @@ export const ComposeBox = (props: Props) => {
   };
 
   return (
-    <View>
+    // Without glass to float on, the messages would show between the buttons.
+    <View className={HAS_GLASS ? undefined : "bg-background"}>
       {editingMessageId === null && narrow.kind !== "channel" ? (
         <TypingIndicator narrow={narrow} />
       ) : null}
@@ -517,7 +521,7 @@ export const ComposeBox = (props: Props) => {
               placeholderTextColor={muted}
               maxLength={MAX_TOPIC_LENGTH}
               returnKeyType="next"
-              className="h-10 border-b border-border px-3.5 text-[15px] font-semibold"
+              className="h-10 border-b border-border px-4 py-0 text-[15px] font-semibold"
               style={{ fontFamily: FONT_FAMILY, color: foreground }}
             />
           ) : null}

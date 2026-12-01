@@ -126,6 +126,9 @@ iOS is the reference for how it should feel; Android gets its own native equival
 - **Sharing into the app** (`features/share/`): `expo-share-intent`, on iOS through a share extension
   (target `KlokiChatShare`) that opens the app with a URL `app/+native-intent.ts` sends home.
 - **Empty lists** show `EmptyState` (`components/ui/`).
+- **A choice among a few options** is `chooseOption` (`lib/native/`): iOS's action sheet,
+  and on Android a list from the bottom (`OptionSheet`, mounted at the root),
+  since Android's alert holds three buttons at most.
 - **Settings** (`features/settings/`): the device's own choices, in `settingsStore`
   (loaded at launch, saved on change). Read with `useSettings`.
 - **Message content** (`features/content/`): the server's HTML is parsed into a node tree

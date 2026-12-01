@@ -2,7 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { AppState, useColorScheme } from "react-native";
+import { AppState, Platform, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import "react-native-reanimated";
@@ -16,6 +16,7 @@ import { settingsStore } from "@/features/settings/store/settings-store";
 import { cleanUpAfterFlutter } from "@/features/upgrade/helpers/flutter-upgrade";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { I18nProvider } from "@/lib/i18n/i18n-context";
+import { OptionSheet } from "@/lib/native/option-sheet";
 import { resolveInitialLocale } from "@/lib/i18n/resolve-initial-locale";
 import type { Lang } from "@/lib/i18n/types";
 
@@ -105,6 +106,7 @@ const RootLayoutNav = () => {
           options={{ headerShown: false, animation: "fade" }}
         />
       </Stack>
+      {Platform.OS === "android" ? <OptionSheet /> : null}
     </ThemeProvider>
   );
 };

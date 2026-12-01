@@ -4,7 +4,7 @@ import { StyleSheet, View, type ViewStyle } from "react-native";
 
 import { cn } from "@/lib/cn";
 
-const GLASS = isLiquidGlassAvailable();
+export const HAS_GLASS = isLiquidGlassAvailable();
 
 type Props = {
   children: ReactNode;
@@ -20,7 +20,7 @@ type Props = {
  * parent it kept the size it was first given when they grew.
  */
 export const GlassSurface = (props: Props) =>
-  GLASS ? (
+  HAS_GLASS ? (
     <View style={props.style}>
       <GlassView
         glassEffectStyle="regular"
