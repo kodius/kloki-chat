@@ -56,7 +56,7 @@ export const hr: Messages = {
     feed: "Sve",
     channels: "Kanali",
     dms: "Privatno",
-    menu: "Izbornik",
+    kloki: "Kloki",
   },
   inbox: {
     title: "Inbox",
@@ -94,7 +94,6 @@ export const hr: Messages = {
     browser: "Otvaraj poveznice u",
     inApp: "Pregledniku unutar aplikacije",
     external: "Aplikaciji preglednika",
-    openKlokiGo: "Otvori Kloki GO",
     debug: "Detalji veze",
     signOut: "Odjava",
   },

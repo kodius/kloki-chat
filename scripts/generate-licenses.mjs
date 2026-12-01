@@ -31,6 +31,7 @@ const packages = Object.keys(read("package.json").dependencies)
 const assets = [
   { name: "Raleway (typeface)", version: "", license: "OFL-1.1" },
   { name: "KaTeX fonts", version: "", license: "MIT" },
+  { name: "Lucide (icon font)", version: "", license: "ISC" },
 ];
 
 const output = `${JSON.stringify([...packages, ...assets], null, 2)}\n`;

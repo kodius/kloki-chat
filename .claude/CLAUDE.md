@@ -146,6 +146,10 @@ iOS is the reference for how it should feel; Android gets its own native equival
   whose layout provides the store (`usePerAccountStore`).
   `(tabs)/` is the native tab bar, each tab a stack with the native large title
   (`tabStackOptions`); every other screen is pushed on the account's stack, above the tabs.
+  The bar is drawn like Kloki GO's: Lucide icons from its icon font (`lib/lucide-font.ts`),
+  the person's picture in the corner of every tab leading to the menu (`MenuButton`),
+  and a last tab, Kloki, that opens GO instead of a screen (`disabled` plus a `tabPress` listener),
+  as GO's last tab, Chat, opens this app.
   A header button is a `HeaderAction`.
 
 ### Pure modules and tests

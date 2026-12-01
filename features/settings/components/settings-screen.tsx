@@ -211,7 +211,9 @@ const Row = (props: {
       className="min-h-12 flex-row items-center gap-3 px-4 py-2.5 active:opacity-60"
     >
       <View className="flex-1">
-        <_Text variant="body">{props.label}</_Text>
+        <_Text variant="body" className="text-[15px] font-bold">
+          {props.label}
+        </_Text>
         {props.value ? (
           <_Text variant="caption" numberOfLines={2}>
             {props.value}

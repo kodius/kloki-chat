@@ -238,5 +238,10 @@
     "name": "KaTeX fonts",
     "version": "",
     "license": "MIT"
+  },
+  {
+    "name": "Lucide (icon font)",
+    "version": "",
+    "license": "ISC"
   }
 ]

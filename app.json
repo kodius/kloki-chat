@@ -75,6 +75,7 @@
               "./assets/fonts/Raleway_600SemiBold.ttf",
               "./assets/fonts/Raleway_700Bold.ttf",
               "./assets/fonts/Raleway_800ExtraBold.ttf",
+              "./assets/fonts/lucide.ttf",
               "./assets/fonts/katex/KaTeX_AMS-Regular.ttf",
               "./assets/fonts/katex/KaTeX_Caligraphic-Bold.ttf",
               "./assets/fonts/katex/KaTeX_Caligraphic-Regular.ttf",
@@ -121,6 +122,15 @@
                   {
                     "path": "./assets/fonts/Raleway_800ExtraBold.ttf",
                     "weight": 800
+                  }
+                ]
+              },
+              {
+                "fontFamily": "lucide",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fonts/lucide.ttf",
+                    "weight": 400
                   }
                 ]
               },

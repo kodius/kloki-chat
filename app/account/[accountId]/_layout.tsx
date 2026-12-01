@@ -4,6 +4,14 @@ import { PerAccountStoreProvider } from "@/features/account-store/components/per
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { FONT_FAMILY } from "@/lib/fonts";
 
+const LARGE_TITLE_SCREENS = [
+  "menu",
+  "settings",
+  "organizations",
+  "all-channels",
+  "licenses",
+];
+
 export const unstable_settings = { initialRouteName: "(tabs)" };
 
 export default function AccountLayout() {
@@ -19,12 +27,24 @@ export default function AccountLayout() {
           headerBackButtonDisplayMode: "minimal",
           headerShadowVisible: false,
           headerStyle: { backgroundColor: background },
-          headerTitleStyle: { fontFamily: FONT_FAMILY },
+          headerTitleStyle: { fontFamily: FONT_FAMILY, fontWeight: "700" },
+          headerLargeTitleStyle: { fontFamily: FONT_FAMILY, fontWeight: "800" },
+          headerLargeTitleShadowVisible: false,
+          headerLargeStyle: { backgroundColor: "transparent" },
           headerTintColor: foreground,
           contentStyle: { backgroundColor: background },
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        {/* Pages of settings read like Kloki GO's: the large title, which
+            collapses into the bar. Conversations keep the small one. */}
+        {LARGE_TITLE_SCREENS.map((name) => (
+          <Stack.Screen
+            key={name}
+            name={name}
+            options={{ headerLargeTitle: true }}
+          />
+        ))}
         <Stack.Screen
           name="message-actions"
           options={{

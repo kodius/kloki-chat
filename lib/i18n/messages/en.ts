@@ -54,7 +54,7 @@ export const en = {
     feed: "Feed",
     channels: "Channels",
     dms: "DMs",
-    menu: "Menu",
+    kloki: "Kloki",
   },
   inbox: {
     title: "Inbox",
@@ -93,7 +93,6 @@ export const en = {
     browser: "Open links with",
     inApp: "In-app browser",
     external: "Browser app",
-    openKlokiGo: "Open Kloki GO",
     debug: "Connection details",
     signOut: "Sign out",
   },

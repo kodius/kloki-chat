@@ -19,7 +19,6 @@ import { UnreadBadge } from "@/features/unreads/components/unread-badge";
 import { UserAvatar } from "@/features/users/components/user-avatar";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { useMessages } from "@/lib/i18n/use-messages";
-import { openKlokiGo } from "@/lib/native/open-kloki-go";
 
 /**
  * Everything that isn't a list of conversations: who is signed in, the views
@@ -95,7 +94,6 @@ export const MenuScreen = () => {
             router.push(`/account/${store.accountId}/organizations`)
           }
         />
-        <Row label={m.menu.openKlokiGo} onPress={() => void openKlokiGo()} />
       </Section>
 
       <Section>
@@ -132,7 +130,7 @@ const Row = (props: {
   onPress: () => void;
 }) => {
   const muted = useThemeColor("--muted-foreground");
-  const foreground = useThemeColor("--foreground");
+  const primary = useThemeColor("--primary");
   const Icon = props.icon;
   return (
     <Pressable
@@ -140,9 +138,17 @@ const Row = (props: {
       onPress={props.onPress}
       className="min-h-12 flex-row items-center gap-3 px-4 py-2.5 active:opacity-60"
     >
-      {Icon ? <Icon size={20} color={foreground} /> : null}
+      {/* Kloki GO's row: the icon on a tinted tile, the name in bold. */}
+      {Icon ? (
+        <View className="h-9 w-9 items-center justify-center rounded-xl bg-accent">
+          <Icon size={18} color={primary} />
+        </View>
+      ) : null}
       <View className="flex-1">
-        <_Text variant={props.destructive ? "destructive" : "body"}>
+        <_Text
+          variant={props.destructive ? "destructive" : "body"}
+          className="text-[15px] font-bold"
+        >
           {props.label}
         </_Text>
         {props.value ? <_Text variant="caption">{props.value}</_Text> : null}
