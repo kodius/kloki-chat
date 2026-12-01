@@ -15,13 +15,13 @@ import Animated, {
   Easing,
   FadeIn,
   FadeInDown,
+  Keyframe,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
 
 import {
@@ -97,6 +97,32 @@ const SIZES = {
   },
 } as const;
 
+/** The circle arrives first: it fades in and settles to its size, no bounce. */
+const APPEAR = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.9 }] },
+  100: {
+    opacity: 1,
+    transform: [{ scale: 1 }],
+    easing: Easing.out(Easing.cubic),
+  },
+}).duration(320);
+
+/**
+ * Then the drawing comes out from behind it, to both sides at once: it is
+ * one picture with the circle in its middle, so widening it from the middle
+ * sends each half its own way.
+ */
+const FLY_OUT = new Keyframe({
+  0: { opacity: 0, transform: [{ scaleX: 0.55 }] },
+  100: {
+    opacity: 1,
+    transform: [{ scaleX: 1 }],
+    easing: Easing.out(Easing.cubic),
+  },
+})
+  .delay(220)
+  .duration(650);
+
 /**
  * What keeps the state alive while it stands: the circle floats a little, and
  * the drawing behind it drifts the other way, slower. Nothing moves for
@@ -108,21 +134,21 @@ const useIdleMotion = () => {
   useEffect(() => {
     if (reduced) return;
     phase.value = withDelay(
-      700,
+      1200,
       withRepeat(
-        withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.sin) }),
+        withTiming(1, { duration: 3600, easing: Easing.inOut(Easing.sin) }),
         -1,
         true,
       ),
     );
   }, [phase, reduced]);
   const float = useAnimatedStyle(() => ({
-    transform: [{ translateY: -4 * phase.value }],
+    transform: [{ translateY: -2 * phase.value }],
   }));
   const drift = useAnimatedStyle(() => ({
     transform: [
-      { translateY: 2 * phase.value },
-      { scale: 1 + 0.02 * phase.value },
+      { translateY: 1.5 * phase.value },
+      { scale: 1 + 0.012 * phase.value },
     ],
   }));
   return { float, drift };
@@ -148,8 +174,8 @@ type Props = {
  * draws it (`apps/users/docs/empty-states.md`): a Lucide icon in a circle
  * toned by the variant, on a dotted grid, with a title, a description and
  * up to two actions. There is one; a list never writes its own.
- * It arrives (the circle pops, the drawing and the words fade in after it)
- * and then keeps moving slightly, so an empty screen doesn't look stuck.
+ * It arrives (the circle fades in, the drawing comes out from behind it to
+ * both sides, the words follow) and then keeps moving slightly, so an empty screen doesn't look stuck.
  *
  * At `page` it is for a list's `ListEmptyComponent`. A list under a large
  * title can't centre its content by growing (it would be centred in the whole
@@ -208,11 +234,7 @@ export const EmptyState = (props: Props) => {
         {props.motif ? (
           // Arriving and drifting are two views: one animation of a view's
           // transform would overwrite the other.
-          <Animated.View
-            entering={FadeIn.delay(180).duration(500)}
-            className="absolute"
-            style={box}
-          >
+          <Animated.View entering={FLY_OUT} className="absolute" style={box}>
             <Animated.View
               className="items-center justify-center"
               style={[box, drift]}
@@ -227,7 +249,7 @@ export const EmptyState = (props: Props) => {
           </Animated.View>
         ) : null}
         {/* The card's colour rings the circle; the tone stays inside it. */}
-        <Animated.View entering={ZoomIn.springify().damping(14)}>
+        <Animated.View entering={APPEAR}>
           <Animated.View
             className="items-center justify-center overflow-hidden rounded-full"
             style={[
@@ -250,7 +272,7 @@ export const EmptyState = (props: Props) => {
         </Animated.View>
       </View>
       <Animated.View
-        entering={FadeInDown.delay(220).duration(380)}
+        entering={FadeInDown.delay(300).duration(420)}
         className="max-w-[360px] items-center gap-1"
       >
         <_Text
