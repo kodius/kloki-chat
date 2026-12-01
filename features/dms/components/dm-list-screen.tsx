@@ -44,7 +44,13 @@ export const DmListScreen = () => {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: 24 }}
         ListEmptyComponent={
-          <EmptyState icon={MessageCircle} title={m.dms.empty} />
+          <EmptyState
+            variant="first-use"
+            icon={MessageCircle}
+            motif="team"
+            title={m.dms.empty}
+            description={m.dms.emptyDescription}
+          />
         }
         renderItem={({ item }) => {
           const others = otherRecipientIds(item.narrow, store.selfUserId);

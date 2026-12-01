@@ -125,7 +125,11 @@ iOS is the reference for how it should feel; Android gets its own native equival
   To go a few releases after the cutover, with `docs/parity.md`.
 - **Sharing into the app** (`features/share/`): `expo-share-intent`, on iOS through a share extension
   (target `KlokiChatShare`) that opens the app with a URL `app/+native-intent.ts` sends home.
-- **Empty lists** show `EmptyState` (`components/ui/`).
+- **Empty lists** show `EmptyState` (`components/ui/`), the Kloki web app's
+  (`../kloking-core/apps/users/docs/empty-states.md`): a variant for why it is empty
+  (`first-use`, `all-clear`, `no-results`, ...), a size for where it sits, a title without
+  a full stop and a description. Its drawings (`empty-state-motifs.tsx`) are ported from
+  the web's; where none fits use `generic`, don't draw one.
 - **A choice among a few options** is `chooseOption` (`lib/native/`): iOS's action sheet,
   and on Android a list from the bottom (`OptionSheet`, mounted at the root),
   since Android's alert holds three buttons at most.

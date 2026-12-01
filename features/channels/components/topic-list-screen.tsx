@@ -81,7 +81,12 @@ export const TopicListScreen = (props: { channelId: number }) => {
             />
           )}
           ListEmptyComponent={
-            <EmptyState icon={MessagesSquare} title={m.channels.noTopics} />
+            <EmptyState
+              icon={MessagesSquare}
+              motif="generic"
+              title={m.channels.noTopics}
+              description={m.channels.noTopicsDescription}
+            />
           }
         />
       ) : failed ? (

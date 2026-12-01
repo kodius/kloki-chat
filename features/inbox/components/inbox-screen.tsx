@@ -1,11 +1,5 @@
 import { useRouter } from "expo-router";
-import {
-  AtSign,
-  CheckCheck,
-  ChevronDown,
-  ChevronRight,
-  Users,
-} from "lucide-react-native";
+import { AtSign, ChevronDown, ChevronRight, Users } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 
@@ -107,9 +101,10 @@ export const InboxScreen = () => {
       contentContainerStyle={{ paddingBottom: 24 }}
       ListEmptyComponent={
         <EmptyState
-          icon={CheckCheck}
+          variant="all-clear"
+          motif="inboxzero"
           title={m.inbox.emptyTitle}
-          message={m.inbox.emptyMessage}
+          description={m.inbox.emptyMessage}
         />
       }
       renderItem={({ item }) => {

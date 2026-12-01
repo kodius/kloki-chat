@@ -49,7 +49,12 @@ export const AllChannelsScreen = () => {
           />
         )}
         ListEmptyComponent={
-          <EmptyState icon={Hash} title={m.channels.noChannels} />
+          <EmptyState
+            icon={Hash}
+            motif="generic"
+            title={m.channels.noChannels}
+            description={m.channels.noChannelsDescription}
+          />
         }
       />
     </>

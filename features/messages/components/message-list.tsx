@@ -1,3 +1,4 @@
+import { MessagesSquare } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import {
   LegendList,
@@ -7,7 +8,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 
-import { _Text } from "@/components/ui/text";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { PerAccountStore } from "@/features/account-store/store/per-account-store";
 import {
   ContentThemeContext,
@@ -271,9 +272,13 @@ export const MessageList = ({
           view.haveNewest ? <MarkAsReadButton narrow={view.narrow} /> : null
         }
         ListEmptyComponent={
-          <_Text variant="muted" className="px-screen py-8 text-center">
-            {m.conversation.empty}
-          </_Text>
+          <EmptyState
+            size="default"
+            icon={MessagesSquare}
+            motif="generic"
+            title={m.conversation.empty}
+            description={m.conversation.emptyDescription}
+          />
         }
       />
     </ContentThemeContext.Provider>

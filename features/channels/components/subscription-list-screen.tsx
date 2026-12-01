@@ -74,7 +74,13 @@ export const SubscriptionListScreen = () => {
           />
         )}
         ListEmptyComponent={
-          <EmptyState icon={Hash} title={m.channels.empty}>
+          <EmptyState
+            variant="first-use"
+            icon={Hash}
+            motif="generic"
+            title={m.channels.empty}
+            description={m.channels.emptyDescription}
+          >
             <_Button variant="secondary" onPress={openAll}>
               {m.channels.browse}
             </_Button>

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 
 import { _Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import {
@@ -98,9 +99,13 @@ export const NewDmScreen = () => {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 24 }}
         ListEmptyComponent={
-          <_Text variant="muted" className="px-screen pt-12 text-center">
-            {m.newDm.noOne}
-          </_Text>
+          <EmptyState
+            size="default"
+            variant="no-results"
+            motif="filters"
+            title={m.newDm.noOne}
+            description={m.newDm.noOneDescription}
+          />
         }
         renderItem={({ item }) => {
           const selected = picked.includes(item.userId);

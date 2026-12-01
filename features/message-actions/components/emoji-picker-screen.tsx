@@ -3,6 +3,7 @@ import { Stack, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, FlatList, Pressable, View } from "react-native";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import {
@@ -66,9 +67,13 @@ export const EmojiPickerScreen = (props: { messageId: number }) => {
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 24 }}
         ListEmptyComponent={
-          <_Text variant="muted" className="pt-12 text-center">
-            {m.messageActions.noEmoji}
-          </_Text>
+          <EmptyState
+            size="default"
+            variant="no-results"
+            motif="filters"
+            title={m.messageActions.noEmoji}
+            description={m.messageActions.noEmojiDescription}
+          />
         }
         renderItem={({ item }) => (
           <Pressable
