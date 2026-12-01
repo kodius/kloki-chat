@@ -9,8 +9,20 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withTiming,
+  ZoomIn,
+} from "react-native-reanimated";
 
 import {
   MotifDots,
@@ -85,6 +97,37 @@ const SIZES = {
   },
 } as const;
 
+/**
+ * What keeps the state alive while it stands: the circle floats a little, and
+ * the drawing behind it drifts the other way, slower. Nothing moves for
+ * someone who asked the system for less motion.
+ */
+const useIdleMotion = () => {
+  const reduced = useReducedMotion();
+  const phase = useSharedValue(0);
+  useEffect(() => {
+    if (reduced) return;
+    phase.value = withDelay(
+      700,
+      withRepeat(
+        withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.sin) }),
+        -1,
+        true,
+      ),
+    );
+  }, [phase, reduced]);
+  const float = useAnimatedStyle(() => ({
+    transform: [{ translateY: -4 * phase.value }],
+  }));
+  const drift = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: 2 * phase.value },
+      { scale: 1 + 0.02 * phase.value },
+    ],
+  }));
+  return { float, drift };
+};
+
 type Props = {
   /** The state in a few words, with no full stop. */
   title: string;
@@ -105,6 +148,8 @@ type Props = {
  * draws it (`apps/users/docs/empty-states.md`): a Lucide icon in a circle
  * toned by the variant, on a dotted grid, with a title, a description and
  * up to two actions. There is one; a list never writes its own.
+ * It arrives (the circle pops, the drawing and the words fade in after it)
+ * and then keeps moving slightly, so an empty screen doesn't look stuck.
  *
  * At `page` it is for a list's `ListEmptyComponent`. A list under a large
  * title can't centre its content by growing (it would be centred in the whole
@@ -119,6 +164,7 @@ export const EmptyState = (props: Props) => {
   const foreground = useThemeColor("--foreground");
   const Icon = props.icon ?? variant.icon;
   const size = props.size ?? "page";
+  const { float, drift } = useIdleMotion();
 
   if (size === "inline") {
     return (
@@ -148,39 +194,65 @@ export const EmptyState = (props: Props) => {
       }}
     >
       <View className="items-center justify-center" style={box}>
-        <MotifDots
-          width={box.width + reachX * 2}
-          height={box.height + reachY * 2}
-          color={foreground}
-          plain={!props.motif}
-        />
-        {props.motif ? (
-          <MotifShape
-            motif={props.motif}
-            width={s.motif}
-            tone={tone}
-            card={card}
+        <Animated.View
+          entering={FadeIn.duration(600)}
+          className="absolute items-center justify-center"
+        >
+          <MotifDots
+            width={box.width + reachX * 2}
+            height={box.height + reachY * 2}
+            color={foreground}
+            plain={!props.motif}
           />
+        </Animated.View>
+        {props.motif ? (
+          // Arriving and drifting are two views: one animation of a view's
+          // transform would overwrite the other.
+          <Animated.View
+            entering={FadeIn.delay(180).duration(500)}
+            className="absolute"
+            style={box}
+          >
+            <Animated.View
+              className="items-center justify-center"
+              style={[box, drift]}
+            >
+              <MotifShape
+                motif={props.motif}
+                width={s.motif}
+                tone={tone}
+                card={card}
+              />
+            </Animated.View>
+          </Animated.View>
         ) : null}
         {/* The card's colour rings the circle; the tone stays inside it. */}
-        <View
-          className="items-center justify-center overflow-hidden rounded-full"
-          style={{
-            width: s.circle,
-            height: s.circle,
-            borderWidth: 4,
-            borderColor: card,
-            backgroundColor: card,
-          }}
-        >
-          <View
-            className="absolute inset-0"
-            style={{ backgroundColor: tone, opacity: 0.14 }}
-          />
-          <Icon size={s.icon} color={tone} strokeWidth={2} />
-        </View>
+        <Animated.View entering={ZoomIn.springify().damping(14)}>
+          <Animated.View
+            className="items-center justify-center overflow-hidden rounded-full"
+            style={[
+              {
+                width: s.circle,
+                height: s.circle,
+                borderWidth: 4,
+                borderColor: card,
+                backgroundColor: card,
+              },
+              float,
+            ]}
+          >
+            <View
+              className="absolute inset-0"
+              style={{ backgroundColor: tone, opacity: 0.14 }}
+            />
+            <Icon size={s.icon} color={tone} strokeWidth={2} />
+          </Animated.View>
+        </Animated.View>
       </View>
-      <View className="max-w-[360px] items-center gap-1">
+      <Animated.View
+        entering={FadeInDown.delay(220).duration(380)}
+        className="max-w-[360px] items-center gap-1"
+      >
         <_Text
           className={cn("text-center font-semibold leading-snug", s.title)}
         >
@@ -194,7 +266,7 @@ export const EmptyState = (props: Props) => {
             {props.description}
           </_Text>
         ) : null}
-      </View>
+      </Animated.View>
       {props.children ? (
         <View className="mt-1 flex-row flex-wrap justify-center gap-2">
           {props.children}
