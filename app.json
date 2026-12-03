@@ -2,7 +2,7 @@
   "expo": {
     "name": "Kloki Chat",
     "slug": "kloki-chat",
-    "version": "30.2.0",
+    "version": "30.2.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": ["kloki-chat", "konvo", "zulip"],
@@ -12,7 +12,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.kodius.klokichat",
       "appleTeamId": "N53842DU2C",
-      "buildNumber": "121",
+      "buildNumber": "123",
       "infoPlist": {
         "CFBundleDisplayName": "Kloki Go Chat",
         "CFBundleName": "Kloki Go Chat",
