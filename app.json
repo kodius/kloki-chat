@@ -14,8 +14,8 @@
       "appleTeamId": "N53842DU2C",
       "buildNumber": "123",
       "infoPlist": {
-        "CFBundleDisplayName": "Kloki Go Chat",
-        "CFBundleName": "Kloki Go Chat",
+        "CFBundleDisplayName": "Kloki Chat",
+        "CFBundleName": "Kloki Chat",
         "NSCameraUsageDescription": "By allowing camera access, you can take photos and send them in Kloki Chat messages.",
         "NSPhotoLibraryUsageDescription": "Choose photos from your library and send them in Kloki Chat messages.",
         "ITSAppUsesNonExemptEncryption": false,
