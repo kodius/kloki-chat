@@ -9,7 +9,7 @@ import {
   Star,
   X,
 } from "lucide-react-native";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, View } from "react-native";
 
 import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { HeroCard } from "@/components/ui/hero-card";
@@ -65,12 +65,15 @@ export const MenuScreen = () => {
       {...FULL_SCREEN_SCROLL}
       contentContainerClassName="gap-5 px-screen pb-10 pt-4"
     >
-      <HeaderAction
-        label={m.common.close}
-        sf="xmark"
-        icon={X}
-        onPress={() => router.dismiss()}
-      />
+      {/* Android's bar already has the arrow back out of the sheet. */}
+      {Platform.OS === "ios" ? (
+        <HeaderAction
+          label={m.common.close}
+          sf="xmark"
+          icon={X}
+          onPress={() => router.dismiss()}
+        />
+      ) : null}
 
       <Pressable
         accessibilityRole="button"
