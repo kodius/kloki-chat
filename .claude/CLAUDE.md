@@ -15,8 +15,8 @@ When building layout, composing UI structure, or spacing elements in a React Nat
 
 # Kloki Chat (React Native)
 
-Kloki's chat app for Android and iOS, on the `rn` branch:
-an Expo / React Native rewrite of the Flutter app on `master`,
+Kloki's chat app for Android and iOS:
+an Expo / React Native rewrite of the Flutter app (kept on the `flutter` branch),
 built on the same stack and conventions as Kloki GO (`../kloki-mobile`).
 The plan is `plans/react-native-rewrite.md`, the why is `prd/react-native-rewrite.md`.
 
@@ -41,8 +41,8 @@ restart it with `npx expo start --clear` before debugging the code.
   folder layout, `.kai` conventions, tokens, components, i18n, Honeybadger, deploy.
   Copy its patterns; don't share code with it.
 - **The Flutter app** is the reference for behavior. Read it in the worktree
-  `../kloki-chat-flutter` (`master`). `git worktree list` shows it;
-  recreate with `git worktree add ../kloki-chat-flutter master`.
+  `../kloki-chat-flutter` (`flutter`). `git worktree list` shows it;
+  recreate with `git worktree add ../kloki-chat-flutter flutter`.
 - **zulip-mobile** (`../zulip-mobile`, Zulip's archived RN app)
   is a reference for API types, event handling and their test cases.
 - From both apps take **logic and test cases only**. Never copy code,
