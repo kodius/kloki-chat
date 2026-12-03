@@ -8,6 +8,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { _Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import type { PerAccountStore } from "@/features/account-store/store/per-account-store";
@@ -176,13 +177,16 @@ export const ConversationScreen = (props: {
             <_Text variant="muted">{m.conversation.loading}</_Text>
           </View>
         ) : status === "failed" ? (
-          <View className="flex-1 items-center justify-center gap-4 px-screen">
-            <_Text variant="muted" className="text-center">
-              {m.conversation.loadFailed}
-            </_Text>
-            <_Button variant="secondary" onPress={() => view?.fetchInitial()}>
-              {m.common.retry}
-            </_Button>
+          <View className="flex-1 justify-center">
+            <EmptyState
+              variant="error"
+              motif="loaderror"
+              title={m.conversation.loadFailed}
+            >
+              <_Button variant="secondary" onPress={() => view?.fetchInitial()}>
+                {m.common.retry}
+              </_Button>
+            </EmptyState>
           </View>
         ) : (
           view && (

@@ -3,6 +3,7 @@ import { Alert, Pressable, ScrollView, Switch, View } from "react-native";
 
 import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import { emojiFromCode } from "@/features/autocomplete/model/emoji-results";
@@ -45,9 +46,9 @@ export const ProfileScreen = (props: { userId: number }) => {
 
   if (!user) {
     return (
-      <View className="flex-1 items-center justify-center px-screen">
+      <View className="flex-1 justify-center">
         <Stack.Screen options={{ title: "" }} />
-        <_Text variant="muted">{m.profile.unknownUser}</_Text>
+        <EmptyState variant="not-found" title={m.profile.unknownUser} />
       </View>
     );
   }

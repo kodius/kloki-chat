@@ -3,6 +3,7 @@ import { AtSign, Check, MessagesSquare } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
 
+import { ScreenFade } from "@/components/ui/screen-fade";
 import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -61,50 +62,55 @@ export const TopicListScreen = (props: { channelId: number }) => {
         }
       />
       {topics ? (
-        <FlatList
-          data={topics}
-          keyExtractor={(topic) => topic.name.toLowerCase()}
-          contentInsetAdjustmentBehavior="automatic"
-          {...FULL_SCREEN_SCROLL}
-          contentContainerStyle={{ paddingVertical: 8 }}
-          renderItem={({ item }) => (
-            <TopicRow
-              channelId={channelId}
-              topic={item}
-              onLongPress={() => topicActions(channelId, item.name)}
-              onPress={() =>
-                router.push(
-                  narrowPath(
-                    store.accountId,
-                    topicNarrow(channelId, item.name),
-                  ),
-                )
-              }
-            />
-          )}
-          ListEmptyComponent={
-            <EmptyState
-              icon={MessagesSquare}
-              motif="generic"
-              title={m.channels.noTopics}
-              description={m.channels.noTopicsDescription}
-            />
-          }
-        />
+        <ScreenFade>
+          <FlatList
+            data={topics}
+            keyExtractor={(topic) => topic.name.toLowerCase()}
+            contentInsetAdjustmentBehavior="automatic"
+            {...FULL_SCREEN_SCROLL}
+            contentContainerStyle={{ paddingVertical: 8 }}
+            renderItem={({ item }) => (
+              <TopicRow
+                channelId={channelId}
+                topic={item}
+                onLongPress={() => topicActions(channelId, item.name)}
+                onPress={() =>
+                  router.push(
+                    narrowPath(
+                      store.accountId,
+                      topicNarrow(channelId, item.name),
+                    ),
+                  )
+                }
+              />
+            )}
+            ListEmptyComponent={
+              <EmptyState
+                icon={MessagesSquare}
+                motif="generic"
+                title={m.channels.noTopics}
+                description={m.channels.noTopicsDescription}
+              />
+            }
+          />
+        </ScreenFade>
       ) : failed ? (
-        <View className="flex-1 items-center justify-center gap-4 px-screen">
-          <_Text variant="muted" className="text-center">
-            {m.channels.topicsFailed}
-          </_Text>
-          <_Button
-            variant="secondary"
-            onPress={() => {
-              setFailedStore(null);
-              load();
-            }}
+        <View className="flex-1 justify-center">
+          <EmptyState
+            variant="error"
+            motif="loaderror"
+            title={m.channels.topicsFailed}
           >
-            {m.common.retry}
-          </_Button>
+            <_Button
+              variant="secondary"
+              onPress={() => {
+                setFailedStore(null);
+                load();
+              }}
+            >
+              {m.common.retry}
+            </_Button>
+          </EmptyState>
         </View>
       ) : (
         <View className="flex-1 items-center justify-center gap-3">

@@ -11,6 +11,7 @@ import {
 
 import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
 import { useGlobalStore } from "@/features/accounts/hooks/use-global-store";
 import type { Account } from "@/features/accounts/types/account";
@@ -184,9 +185,7 @@ export const OrganizationsScreen = (props: {
           </_Button>
         </View>
       ) : profiles.profiles.length === 0 ? (
-        <_Text variant="muted" className="px-screen">
-          {m.organizations.noCompanies}
-        </_Text>
+        <EmptyState size="inline" title={m.organizations.noCompanies} />
       ) : (
         <View className="mx-screen overflow-hidden rounded-xl bg-card">
           {profiles.profiles.map((profile) => (

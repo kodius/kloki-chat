@@ -1,16 +1,9 @@
 import { Stack, useLocalSearchParams } from "expo-router";
 
+import { fadeScreenLayout } from "@/components/ui/screen-fade";
 import { PerAccountStoreProvider } from "@/features/account-store/components/per-account-store-provider";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { FONT_FAMILY } from "@/lib/fonts";
-
-const LARGE_TITLE_SCREENS = [
-  "menu",
-  "settings",
-  "organizations",
-  "all-channels",
-  "licenses",
-];
 
 export const unstable_settings = { initialRouteName: "(tabs)" };
 
@@ -22,6 +15,7 @@ export default function AccountLayout() {
   return (
     <PerAccountStoreProvider accountId={Number(accountId)}>
       <Stack
+        screenLayout={fadeScreenLayout}
         screenOptions={{
           // The platform's own header: its back button, its swipe back.
           headerBackButtonDisplayMode: "minimal",
@@ -36,15 +30,15 @@ export default function AccountLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        {/* Pages of settings read like Kloki GO's: the large title, which
-            collapses into the bar. Conversations keep the small one. */}
-        {LARGE_TITLE_SCREENS.map((name) => (
-          <Stack.Screen
-            key={name}
-            name={name}
-            options={{ headerLargeTitle: true }}
-          />
-        ))}
+        <Stack.Screen
+          name="all-channels"
+          options={{ headerLargeTitle: true }}
+        />
+        {/* A sheet with its own stack: see its layout. */}
+        <Stack.Screen
+          name="(sheet)"
+          options={{ headerShown: false, presentation: "modal" }}
+        />
         <Stack.Screen
           name="message-actions"
           options={{

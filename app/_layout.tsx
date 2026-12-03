@@ -8,6 +8,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { fadeScreenLayout } from "@/components/ui/screen-fade";
 import { globalStore } from "@/features/accounts/store/global-store";
 import { initHoneybadger } from "@/features/error-reporting/helpers/honeybadger";
 import { usePush } from "@/features/push/hooks/use-push";
@@ -100,6 +101,7 @@ const RootLayoutNav = () => {
     <ThemeProvider value={theme}>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <Stack
+        screenLayout={fadeScreenLayout}
         screenOptions={{
           headerBackButtonDisplayMode: "minimal",
           headerShadowVisible: false,

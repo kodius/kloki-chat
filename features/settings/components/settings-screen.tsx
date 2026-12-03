@@ -1,12 +1,23 @@
 import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
 import { Stack, useRouter } from "expo-router";
-import { ChevronRight } from "lucide-react-native";
+import {
+  BellRing,
+  BookOpenCheck,
+  FileText,
+  Globe,
+  Info,
+  Languages,
+  MessageSquareDot,
+  Palette,
+  Wrench,
+} from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, View } from "react-native";
+import { Alert, ScrollView } from "react-native";
 
 import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
-import { _Text } from "@/components/ui/text";
+import { ListGroup } from "@/components/ui/list-group";
+import { ListRow } from "@/components/ui/list-row";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import { getFcmToken } from "@/features/push/helpers/fcm";
 import {
@@ -16,7 +27,6 @@ import {
 } from "@/features/settings/helpers/narrow-settings";
 import { useSettings } from "@/features/settings/hooks/use-settings";
 import { settingsStore } from "@/features/settings/store/settings-store";
-import { useThemeColor } from "@/hooks/use-theme-color";
 import type { Lang } from "@/lib/i18n/types";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { useMessages } from "@/lib/i18n/use-messages";
@@ -68,12 +78,13 @@ export const SettingsScreen = () => {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       {...FULL_SCREEN_SCROLL}
-      contentContainerStyle={{ paddingBottom: 32 }}
+      contentContainerClassName="gap-5 px-screen pb-10 pt-4"
     >
       <Stack.Screen options={{ title: m.settings.title }} />
 
-      <Section title={m.settings.appearance}>
-        <Row
+      <ListGroup title={m.settings.appearance}>
+        <ListRow
+          icon={Palette}
           label={m.settings.theme}
           value={m.settings.themes[settings.theme]}
           onPress={() =>
@@ -88,7 +99,8 @@ export const SettingsScreen = () => {
             })
           }
         />
-        <Row
+        <ListRow
+          icon={Languages}
           label={m.settings.language}
           value={LANGUAGES.find((language) => language.value === locale)?.label}
           onPress={() =>
@@ -100,14 +112,15 @@ export const SettingsScreen = () => {
             })
           }
         />
-      </Section>
+      </ListGroup>
 
-      <Section title={m.menu.reading}>
+      <ListGroup title={m.menu.reading}>
         {(["visitFirstUnread", "markReadOnScroll"] as const).map((key) => (
-          <Row
+          <ListRow
             key={key}
+            icon={key === "visitFirstUnread" ? MessageSquareDot : BookOpenCheck}
             label={m.menu[key]}
-            value={m.menu[settings[key]]}
+            sub={m.menu[settings[key]]}
             onPress={() =>
               chooseOption({
                 title: m.menu[key],
@@ -122,12 +135,13 @@ export const SettingsScreen = () => {
             }
           />
         ))}
-      </Section>
+      </ListGroup>
 
-      <Section title={m.menu.links}>
-        <Row
+      <ListGroup title={m.menu.links}>
+        <ListRow
+          icon={Globe}
           label={m.menu.browser}
-          value={m.menu[settings.browser]}
+          sub={m.menu[settings.browser]}
           onPress={() =>
             chooseOption({
               title: m.menu.browser,
@@ -140,12 +154,14 @@ export const SettingsScreen = () => {
             })
           }
         />
-      </Section>
+      </ListGroup>
 
-      <Section title={m.settings.notifications}>
-        <Row
+      <ListGroup title={m.settings.notifications}>
+        <ListRow
+          icon={BellRing}
           label={m.settings.pushToken}
-          value={
+          chevron={false}
+          sub={
             pushToken.status === "ready"
               ? pushToken.token
               : pushToken.status === "loading"
@@ -161,68 +177,32 @@ export const SettingsScreen = () => {
               : undefined
           }
         />
-      </Section>
+      </ListGroup>
 
-      <Section title={m.settings.about}>
-        <Row
+      <ListGroup title={m.settings.about}>
+        <ListRow
+          icon={Info}
           label={m.settings.version}
+          chevron={false}
           value={build ? `${version} (${build})` : version}
           onPress={() => {
             void Clipboard.setStringAsync(version);
             Alert.alert(m.settings.copied);
           }}
         />
-        <Row
+        <ListRow
+          icon={FileText}
           label={m.settings.licenses}
-          chevron
-          onPress={() => router.push(`/account/${store.accountId}/licenses`)}
+          onPress={() =>
+            router.push(`/account/${store.accountId}/menu/licenses`)
+          }
         />
-        <Row
+        <ListRow
+          icon={Wrench}
           label={m.menu.debug}
-          chevron
-          onPress={() => router.push(`/account/${store.accountId}/debug`)}
+          onPress={() => router.push(`/account/${store.accountId}/menu/debug`)}
         />
-      </Section>
+      </ListGroup>
     </ScrollView>
-  );
-};
-
-const Section = (props: { title: string; children: React.ReactNode }) => (
-  <View className="mt-5">
-    <_Text variant="eyebrow" className="px-screen pb-1">
-      {props.title}
-    </_Text>
-    <View className="mx-screen overflow-hidden rounded-xl bg-card">
-      {props.children}
-    </View>
-  </View>
-);
-
-const Row = (props: {
-  label: string;
-  value?: string;
-  chevron?: boolean;
-  onPress?: () => void;
-}) => {
-  const muted = useThemeColor("--muted-foreground");
-  return (
-    <Pressable
-      accessibilityRole="button"
-      disabled={!props.onPress}
-      onPress={props.onPress}
-      className="min-h-12 flex-row items-center gap-3 px-4 py-2.5 active:opacity-60"
-    >
-      <View className="flex-1">
-        <_Text variant="body" className="text-[15px] font-bold">
-          {props.label}
-        </_Text>
-        {props.value ? (
-          <_Text variant="caption" numberOfLines={2}>
-            {props.value}
-          </_Text>
-        ) : null}
-      </View>
-      {props.chevron ? <ChevronRight size={16} color={muted} /> : null}
-    </Pressable>
   );
 };

@@ -133,6 +133,7 @@ iOS is the reference for how it should feel; Android gets its own native equival
   (`first-use`, `all-clear`, `no-results`, ...), a size for where it sits, a title without
   a full stop and a description. Its drawings (`empty-state-motifs.tsx`) are ported from
   the web's; where none fits use `generic`, don't draw one.
+  A load that failed is one too (`error`, motif `loaderror`, the retry button as its child).
 - **A choice among a few options** is `chooseOption` (`lib/native/`): iOS's action sheet,
   and on Android a list from the bottom (`OptionSheet`, mounted at the root),
   since Android's alert holds three buttons at most.
@@ -158,6 +159,13 @@ iOS is the reference for how it should feel; Android gets its own native equival
   and a last tab, Kloki, that opens GO instead of a screen (`disabled` plus a `tabPress` listener),
   as GO's last tab, Chat, opens this app.
   A header button is a `HeaderAction`.
+  The menu (`(sheet)/`) is a sheet over the tabs with a stack of its own, laid out as Kloki GO's
+  profile: the indigo `HeroCard`, then `ListGroup`s of `ListRow`s (`components/ui/`), which
+  every page of settings uses. Whatever it leads to pushes inside the sheet: the conversations are
+  shared routes (`(main,sheet)/`), which the router expands into both stacks, and a link opens
+  the copy in the stack it was pressed in. Kloki GO's Profil works the same way.
+  Every stack passes `fadeScreenLayout` (`components/ui/screen-fade.tsx`), so a screen's content
+  fades in as it opens; a list that arrives after a spinner is wrapped in `ScreenFade` itself.
 
 ### Pure modules and tests
 

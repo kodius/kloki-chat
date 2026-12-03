@@ -1,9 +1,12 @@
 import { Stack } from "expo-router";
+import { CheckCheck } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, View } from "react-native";
 
+import { ScreenFade } from "@/components/ui/screen-fade";
 import { FULL_SCREEN_SCROLL } from "@/components/ui/full-screen-scroll";
 import { _Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { _Text } from "@/components/ui/text";
 import { usePerAccountStore } from "@/features/account-store/hooks/use-per-account-store";
 import { UserAvatar } from "@/features/users/components/user-avatar";
@@ -57,45 +60,62 @@ export const ReadReceiptsScreen = (props: { messageId: number }) => {
           <ActivityIndicator color={muted} />
         </View>
       ) : state.status === "failed" ? (
-        <View className="flex-1 items-center justify-center gap-4 px-screen">
-          <_Text variant="muted" className="text-center">
-            {m.messageActions.readReceiptsFailed}
-          </_Text>
-          <_Button
-            variant="secondary"
-            onPress={() => {
-              setState({ status: "loading" });
-              setAttempt((count) => count + 1);
-            }}
+        <View className="flex-1 justify-center">
+          <EmptyState
+            variant="error"
+            motif="loaderror"
+            title={m.messageActions.readReceiptsFailed}
           >
-            {m.common.retry}
-          </_Button>
+            <_Button
+              variant="secondary"
+              onPress={() => {
+                setState({ status: "loading" });
+                setAttempt((count) => count + 1);
+              }}
+            >
+              {m.common.retry}
+            </_Button>
+          </EmptyState>
         </View>
       ) : (
-        <FlatList
-          data={names}
-          keyExtractor={(entry) => String(entry.userId)}
-          contentInsetAdjustmentBehavior="automatic"
-          {...FULL_SCREEN_SCROLL}
-          contentContainerStyle={{ paddingBottom: 24 }}
-          ListHeaderComponent={
-            <_Text variant="caption" className="px-screen py-3">
-              {names.length === 0
-                ? m.messageActions.readByNone
-                : interpolate(m.messageActions.readByCount, {
+        <ScreenFade>
+          <FlatList
+            data={names}
+            keyExtractor={(entry) => String(entry.userId)}
+            contentInsetAdjustmentBehavior="automatic"
+            {...FULL_SCREEN_SCROLL}
+            contentContainerStyle={{ paddingBottom: 24 }}
+            ListHeaderComponent={
+              names.length === 0 ? null : (
+                <_Text variant="caption" className="px-screen py-3">
+                  {interpolate(m.messageActions.readByCount, {
                     count: names.length,
                   })}
-            </_Text>
-          }
-          renderItem={({ item }) => (
-            <View className="flex-row items-center gap-3 px-screen py-2">
-              <UserAvatar userId={item.userId} size={36} />
-              <_Text variant="subheading" numberOfLines={1} className="flex-1">
-                {item.name}
-              </_Text>
-            </View>
-          )}
-        />
+                </_Text>
+              )
+            }
+            ListEmptyComponent={
+              <EmptyState
+                size="default"
+                icon={CheckCheck}
+                motif="generic"
+                title={m.messageActions.readByNone}
+              />
+            }
+            renderItem={({ item }) => (
+              <View className="flex-row items-center gap-3 px-screen py-2">
+                <UserAvatar userId={item.userId} size={36} />
+                <_Text
+                  variant="subheading"
+                  numberOfLines={1}
+                  className="flex-1"
+                >
+                  {item.name}
+                </_Text>
+              </View>
+            )}
+          />
+        </ScreenFade>
       )}
     </>
   );
