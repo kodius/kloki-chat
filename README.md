@@ -1,3 +1,9 @@
+> **This repository has moved.** Kloki Chat now lives in the `kloking-core` monorepo,
+> in [`mobile/chat`](https://github.com/kodius/kloking-core/tree/master/mobile/chat) (migrated 2026-12-03).
+> Nothing here is developed or released any more: work, build and deploy from `kloking-core`.
+> The `flutter` and `ios-old-app` branches stay here as history, and the `gh-pages` branch
+> still serves the old privacy and account-deletion pages until the store listings point at kloki.app.
+
 # Kloki Chat
 
 Kloki Chat is the chat app of Kloki, for Android and iOS.

@@ -1,3 +1,15 @@
+# STOP: this repository has moved
+
+Kloki Chat was migrated to the `kloking-core` monorepo on 2026-12-03, into `mobile/chat`
+(Kloki GO is beside it in `mobile/mobile`, shared code in `mobile/packages`).
+**Do not make changes here.** Work in `kloking-core/mobile/chat` and read its
+`.claude/CLAUDE.md`; releases are cut from there with `scripts/deploy`.
+If you were started in this folder, tell the person and switch to `kloking-core` before doing anything.
+
+Everything below describes the app as it was at the move and is kept only as history.
+
+---
+
 <!-- kai:start -->
 <!-- This section is managed by kai. Do not edit manually. -->
 When working on project file/folder structure or organizing code in a React Native project, read `.kai/react-native-project-structure.md`.
